@@ -379,27 +379,6 @@
             border-color: color-mix(in srgb, #d0453a 40%, var(--line))
         }
 
-        .stars button {
-            border: 0;
-            background: linear-gradient(90deg, var(--acc) var(--f), var(--line) var(--f));
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-            font-size: 22px;
-            padding: 0 2px
-        }
-
-        .row input[type=range] {
-            width: 100%;
-            min-width: 0
-        }
-
-        .row input[type=range].any {
-            accent-color: var(--mut);
-            filter: grayscale(1);
-            opacity: .6
-        }
-
         .row .val {
             width: 56px;
             font: inherit;
@@ -906,6 +885,35 @@
             box-shadow: var(--key)
         }
 
+        /* fade the button itself rather than using opacity, so its count badge stays solid */
+        :root[data-look] #G button.none {
+            color: color-mix(in srgb, var(--ink) 33%, transparent);
+            background: transparent;
+            border-color: color-mix(in srgb, var(--edge) 45%, transparent);
+            box-shadow: none
+        }
+
+        :root[data-look] #G button.none.h {
+            background: color-mix(in srgb, var(--line) 35%, transparent)
+        }
+
+        :root[data-look] #G.mouse button.none:hover {
+            color: var(--acc);
+            border-color: var(--acc)
+        }
+
+        /* star rows in the table: keep the fill sized to the stars, not the cell */
+        .sr {
+            width: max-content
+        }
+
+        /* selected tab: no light top edge showing around the orange */
+        :root[data-look] nav button.on {
+            border-color: transparent !important;
+            background-origin: border-box !important;
+            box-shadow: 0 2px 4px #1c3a2a26 !important
+        }
+
         #look {
             margin-left: auto;
             align-self: center;
@@ -1133,6 +1141,133 @@
         .grouped tr:first-child span {
             margin-left: 0
         }
+
+        /* min stars: only attainable stars are drawn, outlined until chosen */
+        .stars {
+            display: inline-flex;
+            align-items: center;
+            min-height: 28px
+        }
+
+        .stars button {
+            position: relative;
+            width: 24px;
+            height: 28px;
+            padding: 0;
+            border: 0;
+            background: none;
+            box-shadow: none
+        }
+
+        .stars button[hidden] {
+            display: none
+        }
+
+        .stars svg {
+            position: absolute;
+            left: 1px;
+            top: 3px;
+            width: 22px;
+            height: 22px;
+            stroke-width: 1.6;
+            stroke-linejoin: round;
+            pointer-events: none
+        }
+
+        .stars .o {
+            fill: none;
+            stroke: var(--mut)
+        }
+
+        .stars .f {
+            fill: var(--acc);
+            stroke: var(--acc);
+            clip-path: inset(0 calc(100% - var(--f)) 0 0)
+        }
+
+        @media (hover: hover) {
+            .stars button:is(:hover, :has(~ button:hover)) .o {
+                fill: color-mix(in srgb, var(--acc) 30%, transparent);
+                stroke: var(--acc)
+            }
+        }
+
+        .stars button.bad .o {
+            stroke: #d0453a
+        }
+
+        .stars button.bad .f {
+            fill: #d0453a;
+            stroke: #d0453a
+        }
+
+        /* max height: dark grey below the shortest climb, light grey range while Any; once set, solid orange where included, pale orange where filtered out */
+        .row input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            min-width: 0;
+            height: 20px;
+            margin: 0;
+            background: transparent;
+            --s: 0px;
+            --m: 0px;
+            --e: 0px;
+            --thumb: var(--mut);
+            --grey: color-mix(in srgb, var(--mut) 72%, var(--card));
+            --in: color-mix(in srgb, var(--mut) 30%, var(--card));
+            --out: color-mix(in srgb, var(--acc) 20%, transparent)
+        }
+
+        .row input[type=range].set {
+            --in: color-mix(in srgb, var(--acc) 60%, transparent)
+        }
+
+        .row input[type=range].on {
+            --thumb: var(--acc)
+        }
+
+        .row input[type=range].bad {
+            --thumb: #d0453a
+        }
+
+        .row input[type=range]:disabled {
+            opacity: .5
+        }
+
+        .row input[type=range]::-webkit-slider-runnable-track {
+            height: 8px;
+            border-radius: 4px;
+            box-shadow: inset 0 0 0 1px var(--edge, var(--line));
+            background: linear-gradient(90deg, var(--grey) var(--s), var(--in) 0 var(--m), var(--out) 0 var(--e), transparent 0)
+        }
+
+        .row input[type=range]::-moz-range-track {
+            height: 8px;
+            border-radius: 4px;
+            box-shadow: inset 0 0 0 1px var(--edge, var(--line));
+            background: linear-gradient(90deg, var(--grey) var(--s), var(--in) 0 var(--m), var(--out) 0 var(--e), transparent 0)
+        }
+
+        .row input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            margin-top: -4px;
+            border: 2px solid var(--card);
+            border-radius: 50%;
+            background: var(--thumb);
+            box-shadow: 0 1px 4px #0006
+        }
+
+        .row input[type=range]::-moz-range-thumb {
+            width: 12px;
+            height: 12px;
+            border: 2px solid var(--card);
+            border-radius: 50%;
+            background: var(--thumb);
+            box-shadow: 0 1px 4px #0006
+        }
     </style>
 </head>
 
@@ -1194,6 +1329,7 @@
         let freed;
         function busy(ms) { if (calm) return; const a = $('#add'), f = a.contains(document.activeElement) && document.activeElement.matches(':focus-visible') ? document.activeElement : null; clearTimeout(freed); a.inert = true; a.classList.add('busy'); freed = setTimeout(() => { a.inert = false; a.classList.remove('busy'); if (f && document.activeElement === document.body) f.focus({ preventScroll: true }) }, ms) }
         G.onpointerover = G.onpointerdown = e => G.classList.toggle('mouse', e.pointerType === 'mouse');
+        const STAR = ['o', 'f'].map(c => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6-5.9-3.3-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>`).join('');
         function addRow(g) {
             busy(320); const a = $('#add'), y = a.getBoundingClientRect().top; let k = 0; while (rows.some(r => r.k === k)) k++; rows.push({ g, h: 0, s: 0, k }); drawRows(); run(260); flash();
             const card = $('#L').lastElementChild;
@@ -1210,14 +1346,51 @@
         for (let n = 10; n < 16; n++) { gbtn('5.' + n, n - 8, 1, 1);[...'abcd'].forEach((l, i) => gbtn('5.' + n + l, n - 8, i + 2)) }
         function fitP() { const p = $('#P'), a = $('#add').clientWidth - 16; if (a <= 0) return; p.style.fontSize = '17px'; const g = document.createRange(); g.selectNodeContents(p); const w = g.getBoundingClientRect().width; if (w > a) p.style.fontSize = (17 * a / w * .98) + 'px' }
         new ResizeObserver(() => fitP()).observe($('#add')); document.fonts.addEventListener('loadingdone', fitP);
-        function drawRows() { $('#J').textContent = rows.length; $('#J').hidden = !rows.length; $('#P').textContent = rows.length ? 'Add another constraint for a neighboring climb' : 'Add a constraint for the first climb'; fitP(); for (const b of G.children) { const g = b.firstChild.textContent, n = rows.filter(r => r.g === g).length; b.querySelector('i')?.remove(); if (n) b.insertAdjacentHTML('beforeend', '<i>' + n + '</i>') } const html = rows.map((r, i) => { const [lo, hi] = range(r), v = r.h ? Math.round(1000 * Math.log(Math.max(r.h, lo) / lo) / Math.log(hi / lo)) : 1000; return `<div class="row" style="--k:${tint(r.k)}" data-i="${i}"><b>${r.g}</b><button class="del" aria-label="Remove ${r.g}">×</button><span>Min stars</span><span class="stars">${[1, 2, 3, 4].map(n => `<button data-v="${n}" aria-label="${n} stars" style="--f:${Math.max(0, Math.min(1, r.s - n + 1)) * 100}%">★</button>`).join('')}</span><button class="val" data-k="s">${r.s ? cut(r) + '+' : 'Any'}</button><span>Max height</span><input type="range" class="${r.h ? '' : 'any'}" min="0" max="1000" value="${v}" aria-label="Max height"><button class="val" data-k="h">${r.h ? r.h + ' ft' : 'Any'}</button></div>` }).join(''); if (html !== drawn) $('#L').innerHTML = drawn = html }
-        function range(r) { let lo = 1e9, hi = 0; for (const c of all) if (c.h && inPlace(c) && fits(c, { g: r.g })) { lo = Math.min(lo, c.h); hi = Math.max(hi, c.h) } return hi > lo ? [lo, hi] : [10, 200] }
-        const slid = e => { const r = rows[e.target.parentNode.dataset.i], [lo, hi] = range(r), v = +e.target.value; return v >= 1000 ? 0 : Math.round(lo * (hi / lo) ** (v / 1000)) };
-        $('#L').oninput = e => { if (e.target.type === 'range') { const h = slid(e); e.target.nextElementSibling.textContent = h ? h + ' ft' : 'Any'; e.target.classList.toggle('any', !h) } };
-        $('#L').onchange = e => { if (e.target.type === 'range') { rows[e.target.parentNode.dataset.i].h = slid(e); drawRows(); run() } };
+        function drawRows() { $('#J').textContent = rows.length; $('#J').hidden = !rows.length; $('#P').textContent = rows.length ? 'Add another constraint for a neighboring climb' : 'Add a constraint for the first climb'; fitP(); for (const b of G.children) { const g = b.firstChild.textContent, n = rows.filter(r => r.g === g).length; b.querySelector('i')?.remove(); if (n) b.insertAdjacentHTML('beforeend', '<i>' + n + '</i>') } const html = rows.map((r, i) => { const v = r.h ? Math.min(120, Math.max(10, r.h)) : 125; return `<div class="row" style="--k:${tint(r.k)}" data-i="${i}"><b>${r.g}</b><button class="del" aria-label="Remove ${r.g}">×</button><span>Min stars</span><span class="stars">${[1, 2, 3, 4].map(n => `<button data-v="${n}" aria-label="${n} stars" style="--f:${Math.max(0, Math.min(1, r.s - n + 1)) * 100}%" hidden>${STAR}</button>`).join('')}</span><button class="val" data-k="s">${r.s ? cut(r) + '+' : 'Any'}</button><span>Max height</span><input type="range" min="10" max="125" step="1" value="${v}" aria-label="Max height"><button class="val" data-k="h">${r.h ? r.h + ' ft' : 'Any'}</button></div>` }).join(''); if (html !== drawn) $('#L').innerHTML = drawn = html; paintCards() }
+        const range = el => el.type === 'range' ? rows[el.parentNode.dataset.i] : null;
+        // the slider can only be used when some matching climb has a height on its scale
+        const usable = r => !!(r.hr && r.hr.hi && r.hr.lo <= 120), low = r => usable(r) && r.h > 0 && r.h < r.hr.lo;
+        const starsLeft = r => r.sr ? Math.min(4, Math.floor(r.sr.hi + .5)) : 0;
+        const snap = (r, v) => Math.max(r.hr.lo, Math.round(v / 5) * 5);
+        function paintSlider(input, r, h) {
+            const ok = usable(r), set = (k, v) => input.style.setProperty(k, v);
+            let s = '0px', m = '0px', e = '0px', on = false, bad = false;
+            if (ok) {
+                const at = v => (Math.min(125, Math.max(10, v)) - 10) / 115, pos = f => f <= 0 ? '0px' : f >= 1 ? '100%' : `calc(8px + (100% - 16px)*${f})`;
+                const { lo, hi } = r.hr, a = at(lo), b = hi > 120 ? 1 : at(hi);
+                bad = h > 0 && h < lo; on = h >= lo && h <= hi;
+                s = pos(a); e = b > a ? pos(b) : s;
+                m = !h ? e : bad ? s : at(h) >= b ? e : pos(at(h));
+            }
+            input.disabled = r.hr !== undefined && !ok;
+            input.value = !h || input.disabled ? 125 : Math.min(120, h);
+            set('--s', s); set('--m', m); set('--e', e); input.classList.toggle('set', ok && h > 0); input.classList.toggle('on', on); input.classList.toggle('bad', bad);
+        }
+        let dragging = null;
+        function slide(input, r, v) { const h = v > 120 ? 0 : v; paintSlider(input, r, h); input.nextElementSibling.textContent = h ? h + ' ft' : 'Any' }
+        function commit(input, keys) {
+            const r = range(input), h = +input.value > 120 ? 0 : +input.value, i = input.parentNode.dataset.i, focus = keys && input === document.activeElement;
+            if (!usable(r) || h === r.h) return;
+            r.h = h; drawRows(); run();
+            if (focus) $(`#L .row[data-i="${i}"] input[type=range]`)?.focus({ preventScroll: true });
+        }
+        $('#L').oninput = e => { const r = range(e.target); if (!r || !usable(r)) return; const v = snap(r, +e.target.value); slide(e.target, r, v) };
+        $('#L').onchange = e => { if (range(e.target)) { dragging = null; commit(e.target) } };
+        $('#L').onpointerdown = e => { if (range(e.target)) dragging = e.target };
+        // touching a too-low handle without moving it still lifts it to the new minimum
+        $('#L').onpointerup = e => { const r = range(e.target); dragging = null; if (r && low(r)) { slide(e.target, r, snap(r, +e.target.value)); commit(e.target) } };
+        $('#L').onpointercancel = () => { dragging = null; drawRows() };
+        $('#L').onkeydown = e => {
+            const r = range(e.target), step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -20, PageUp: 20, Home: -999, End: 999, Enter: 0, ' ': 0 }[e.key];
+            if (!r || !usable(r) || step === undefined) return;
+            e.preventDefault(); if (!step && !low(r)) return;
+            const now = r.h ? Math.min(120, r.h) : 125;
+            const next = !step ? now : step < 0 ? Math.ceil(now / 5) * 5 + step : Math.floor(now / 5) * 5 + step;
+            slide(e.target, r, snap(r, Math.min(125, Math.max(10, next)))); commit(e.target, true)
+        };
         $('#L').onclick = e => {
             const b = e.target.closest('button'); if (!b) return; const row = b.closest('.row'), i = +row.dataset.i, r = rows[i];
-            if (b.className === 'del') { removeRow(row, r); return } if (b.dataset.v) { r.s = r.s === +b.dataset.v && !r.exact ? 0 : +b.dataset.v; r.exact = false }
+            if (b.className === 'del') { removeRow(row, r); return } if (b.dataset.v) { const v = +b.dataset.v, max = starsLeft(r); r.s = r.sr && v > max ? max : r.s === v && !r.exact ? 0 : v; r.exact = false }
             else {
                 const k = b.dataset.k, f = document.createElement('input'); f.type = 'number'; f.min = 0; f.step = 'any'; f.className = 'val'; f.value = (k === 's' ? cut(r) : r[k]) || ''; const was = f.value; f.setAttribute('aria-label', k === 's' ? 'Min stars' : 'Max height in feet'); b.replaceWith(f); drawn = ''; f.focus(); let done = false;
                 const end = save => { if (done) return; done = true; if (save && f.value !== was) { if (k === 's') r.exact = true; const v = Math.max(0, +f.value || 0); r[k] = k === 's' ? Math.min(v, 4) : v } drawRows(); if (save) run() };
@@ -1309,15 +1482,105 @@
                 const badge = $('#K'); badge.className = ''; void badge.offsetWidth; badge.className = 'hot pulse'; draw()
             }, 30)
         }
+        // Fade the grade buttons that would leave no match if added (no star or height limit).
+        // One pass over the crags answers every button at once, in short slices so the page stays responsive.
+        const gradeKeys = g => g.length > 4 ? [g, g.slice(0, -1)] : +g.slice(2) <= 5 ? ['≤5.5'] : [g];
+        let gradeJob = 0;
+        function gradeHints() {
+            const job = ++gradeJob, left = new Set([...G.children].map(b => b.firstChild.textContent));
+            sweep(job, rows, c => gradeKeys(c.g), left, () => {
+                for (const b of G.children) { const none = left.has(b.firstChild.textContent); b.classList.toggle('none', none) }
+                starHints(job, 0)
+            })
+        }
+        // for each climb card in turn: the stars and heights that could still be chosen, keeping the other cards as they are
+        function starHints(job, i) {
+            const r = rows[i]; if (!r) return;
+            bounds(job, i, { g: r.g, h: r.h }, c => c.s, found => { r.sr = found; paintCards(); heightHints(job, i) })
+        }
+        function heightHints(job, i) {
+            const r = rows[i];
+            bounds(job, i, { g: r.g, s: r.s, exact: r.exact }, c => c.h, found => {
+                r.hr = found;
+                // only unknown (or off-scale) heights are left, so there is nothing to adjust: go back to Any
+                if (found && r.h && !usable(r) && !(found.hi && r.h >= found.lo)) { r.h = 0; drawRows(); run(); return }
+                paintCards(); starHints(job, i + 1)
+            })
+        }
+        // lowest and highest known value (0 = unknown) among climbs that could fill card i; null if no climb can.
+        // If another setting already rules out every match, ignore it so this card isn't blamed for it.
+        function bounds(job, i, own, value, done) {
+            const others = rows.filter((x, j) => j !== i), bare = others.map(x => ({ g: x.g }));
+            const tries = [[others, own], [bare, own], [bare, { g: own.g }]];
+            const attempt = t => {
+                if (t === tries.length) { done(null); return }
+                const [base, test] = tries[t], keys = c => fits(c, test) ? [value(c)] : [];
+                const left = new Set; for (const c of all) if (inPlace(c)) for (const k of keys(c)) left.add(k);
+                const every = [...left]; let lo = Infinity, hi = 0, seen = left.size;
+                // values between the ones already found can't change the answer, so stop looking for them
+                const trim = () => { if (left.size === seen) return; for (const k of every) if (k && !left.has(k)) { lo = Math.min(lo, k); hi = Math.max(hi, k) } for (const k of left) if (hi && (!k || k > lo && k < hi)) left.delete(k); seen = left.size };
+                sweep(job, base, keys, left, () => { trim(); if (hi || every.includes(0) && !left.has(0)) done({ lo: hi ? lo : 0, hi }); else attempt(t + 1) }, trim)
+            };
+            attempt(0)
+        }
+        function paintCards() {
+            [...$('#L').children].forEach((el, i) => {
+                const r = rows[i]; if (!r) return;
+                const max = starsLeft(r), top = Math.ceil(r.s), stale = r.s > 0 && r.sr && cut(r) > r.sr.hi;
+                el.querySelectorAll('.stars button').forEach(b => { const v = +b.dataset.v; b.hidden = v > Math.max(max, top); b.classList.toggle('bad', !!stale && v <= top && (top > max ? v > max : v === top)) });
+                const input = el.querySelector('input[type=range]'); if (input && input !== dragging) paintSlider(input, r, r.h);
+            })
+        }
+        // which keys can one extra climb supply, alongside a climb for every entry in base
+        function sweep(job, base, keys, left, done, trim = () => { }) {
+            const n = base.length, lim = +$('#D').value / 2, size = Math.max(lim / 50, .005);
+            const wanted = list => list.some(c => keys(c).some(k => left.has(k))), take = list => { for (const c of list) for (const k of keys(c)) left.delete(k); trim() };
+            const here = all.filter(inPlace);
+            if (!n) { take(here); done(); return }
+            const points = new Map, cells = new Map;
+            for (const c of here) {
+                c.am = 0; base.forEach((r, i) => { if (fits(c, r)) c.am |= 1 << i });
+                const id = c.x + ',' + c.y; let p = points.get(id);
+                if (!p) { points.set(id, p = { x: c.x, y: c.y, c: [] }); const g = Math.floor(c.x / size) + ',' + Math.floor(c.y / size); (cells.get(g) || cells.set(g, []).get(g)).push(p) }
+                p.c.push(c)
+            }
+            // climbs that can be the extra one: those left over once every current constraint has its own climb
+            const spare = list => {
+                const own = [], used = new Map, give = (i, seen) => { for (const c of list) { if (!(c.am >> i & 1) || seen.has(c)) continue; seen.add(c); const j = used.get(c); if (j === undefined || give(j, seen)) { own[i] = c; used.set(c, i); return true } } return false };
+                for (let i = 0; i < n; i++)if (!give(i, new Set)) return null;
+                const movable = new Set, open = c => !used.has(c) || movable.has(used.get(c));
+                for (let changed = true; changed;) { changed = false; for (let i = 0; i < n; i++)if (!movable.has(i) && list.some(c => c.am >> i & 1 && c !== own[i] && open(c))) { movable.add(i); changed = true } }
+                return list.filter(open)
+            };
+            const check = p => {
+                const kx = Math.cos(p.y * Math.PI / 180) * 69.17, i = Math.floor(p.x / size), j = Math.floor(p.y / size), ni = Math.ceil(2 * lim / kx / size), nj = Math.ceil(2 * lim / 69 / size), near = [];
+                for (let a = i - ni; a <= i + ni; a++)for (let b = j - nj; b <= j + nj; b++)for (const q of cells.get(a + ',' + b) || []) { const X = (q.x - p.x) * kx, Y = (q.y - p.y) * 69, r = Math.hypot(X, Y); if (r <= 2 * lim) near.push({ q, X, Y, r }) }
+                const around = spare(near.flatMap(o => o.q.c)); if (!around || !wanted(around)) return;
+                const circle = (x, y) => { const inside = near.filter(o => Math.hypot(o.X - x, o.Y - y) <= lim + 1e-7).flatMap(o => o.q.c); if (!wanted(inside)) return; const s = spare(inside); if (s) take(s) };
+                circle(0, 0);
+                for (const o of near) {
+                    if (!o.r) continue; if (!wanted(around)) return;
+                    const h = o.r / 2, t = Math.sqrt(Math.max(0, lim * lim - h * h)), ux = -o.Y / o.r * t, uy = o.X / o.r * t;
+                    circle(o.X / 2 + ux, o.Y / 2 + uy); circle(o.X / 2 - ux, o.Y / 2 - uy)
+                }
+            };
+            const queue = [...points.values()]; let at = 0;
+            const step = () => {
+                if (job !== gradeJob) return; const t = performance.now();
+                while (at < queue.length && left.size && performance.now() - t < 12) check(queue[at++]);
+                if (at < queue.length && left.size) setTimeout(step); else done()
+            };
+            step()
+        }
         function run(wait) {
-            clearTimeout(timer); limit = 25; loading = true; $('nav button:nth-child(2)').classList.toggle('cue', !rows.length && !!(sS.size || sA.size)); $('#N').innerHTML = SPIN; $('#K').innerHTML = SPIN; $('#K').className = 'load'; timer = setTimeout(() => {
+            clearTimeout(timer); gradeJob++; limit = 25; loading = true; $('nav button:nth-child(2)').classList.toggle('cue', !rows.length && !!(sS.size || sA.size)); $('#N').innerHTML = SPIN; $('#K').innerHTML = SPIN; $('#K').className = 'load'; timer = setTimeout(() => {
                 sel = -1;
                 view = all.filter(c => { if (!inPlace(c)) return false; c.m = 0; rows.forEach((r, i) => { if (fits(c, r)) c.m |= 1 << i }); return !rows.length || c.m });
-                results(); loading = false; const k = count(); void $('#K').offsetWidth; $('#K').className = !rows.length ? '' : k ? 'hot pulse' : 'pulse'; $('#NR').classList.toggle('need', rows.length > 1 && !groups.length); shown = rows.length > 1 ? groups.flatMap(g => g.c) : rows.length ? view : view.filter(mainland); farOn = new Set(shown.filter(c => !mainland(c)).map(c => c.st)); tip = null; drawRows(); fit(shown)
+                results(); loading = false; const k = count(); void $('#K').offsetWidth; $('#K').className = !rows.length ? '' : k ? 'hot pulse' : 'pulse'; $('#NR').classList.toggle('need', rows.length > 1 && !groups.length); shown = rows.length > 1 ? groups.flatMap(g => g.c) : rows.length ? view : view.filter(mainland); farOn = new Set(shown.filter(c => !mainland(c)).map(c => c.st)); tip = null; drawRows(); fit(shown); gradeHints()
             }, typeof wait === 'number' ? wait : 30)
         }
         const dist = m => m < .19 ? Math.round(m * 528) * 10 + ' ft' : m.toFixed(2) + ' mi';
-        const Q = '<span class="q" title="Unknown" aria-label="Unknown">?</span>', BINER = '<svg viewBox="0 0 16 16" aria-label="bolts" role="img"><path d="M12 5.5V5a4 4 0 0 0-8 0v7a2.8 2.8 0 0 0 5.6 0v-.8"/><path d="M12 5.5 9.6 11.2" stroke-width="1"/></svg>';
+        const Q = '<span class="q" role="img" aria-label="Unknown">?</span>', BINER = '<svg viewBox="0 0 16 16" aria-label="bolts" role="img"><path d="M12 5.5V5a4 4 0 0 0-8 0v7a2.8 2.8 0 0 0 5.6 0v-.8"/><path d="M12 5.5 9.6 11.2" stroke-width="1"/></svg>';
         function table() { $('#T').innerHTML = !rows.length ? '<div class="empty">Add some climb constraints</div>' : !groups.length ? '<div class="empty">No matches.<br>Increase nearby range or remove climb constraints.</div>' : '<table class="' + (rows.length > 1 ? 'grouped' : '') + '"><thead><tr><th>Rating<th>Grade<th>Name<th class="cr">Crag<th>Bolts<th>Height</tr></thead>' + groups.map((g, i) => `<tbody data-i="${i}" tabindex="0">${rows.length > 1 ? `<tr><td colspan="6"><i class="no">${i + 1}</i>${esc(g.c[0].a)}, ${esc(g.c[0].st)} <span>within ${g.d < .002 ? 'a few feet' : dist(g.d)}</span></td></tr>` : ''}${g.c.map((c, j) => `<tr style="--k:${tint(g.k[j])}"><td class="rt"><span class="sr" style="--f:${(c.s || 0) * 25}%" aria-hidden="true">★★★★</span> ${c.s ? c.s.toFixed(1) : Q}<td><span class="gr">${c.g}</span><td>${c.id ? `<a href="https://www.mountainproject.com/route/${c.id}" target="_blank" rel="noopener">${esc(c.n)}</a>` : esc(c.n)}<small class="sub">${esc(c.cr)}</small><td class="cr">${esc(c.cr)}<td class="bt"><span class="num">${c.b ?? Q}</span>${BINER}<td class="ht"><span class="num">${c.h || Q}</span> ft</tr>`).join('')}</tbody>`).join('') + '</table>' + (more ? '<button id="more">Show 25 more</button>' : '') }
         function pick(e) { const extra = e.target.closest('#more'); if (extra) { if (e.type === 'click') showMore(extra); return } if (e.target.closest('a')) return; const t = e.target.closest('tbody'); if (!t) return; const i = +t.dataset.i; sel = sel === i ? -1 : i; tip = null; document.querySelectorAll('tbody').forEach(b => b.classList.toggle('on', +b.dataset.i === sel)); if (sel >= 0) focusSel(); draw() }
         document.fonts.addEventListener('loadingdone', () => draw()); $('#T').onclick = pick; $('#T').onpointerover = $('#T').onpointerdown = e => $('#T').classList.toggle('mouse', e.pointerType === 'mouse'); $('#T').onkeydown = e => { if (e.key === 'Enter') pick(e) }; $('#D').onchange = run;
@@ -1376,7 +1639,7 @@
                     }
                     const used = cl.map(k => [k.cx - k.r, k.cy - k.r, 2 * k.r, 2 * k.r]), hit = (x, y, w, h) => used.some(u => x < u[0] + u[2] && x + w > u[0] && y < u[1] + u[3] && y + h > u[1]);
                     cl.forEach((k, i) => {
-                        if (k.cx < 0 || k.cy < 0 || k.cx > W || k.cy > H) return; const t = k.m.map(p => p.c.n + '  ' + p.c.g); if (!i) t.unshift(groups[sel].c[0].a);
+                        if (k.cx < 0 || k.cy < 0 || k.cx > W || k.cy > H) return; const t = k.m.map(p => p.c.n + '  ' + p.c.g); if (t.length > 11) t.splice(10, t.length, `+${t.length - 10} more`); if (!i) t.unshift(groups[sel].c[0].a);
                         cx.font = F; const w = Math.max(...t.map(l => cx.measureText(l).width)) + 16, h = t.length * 17 + 8, R = k.cx + k.r + 6, L = k.cx - k.r - 6 - w, mid = k.cy - h / 2, keep = (x, y) => [Math.max(4, Math.min(x, W - w - 4)), Math.max(4, Math.min(y, H - h - 4))];
                         const spots = [[R, mid], [L, mid], [k.cx - w / 2, k.cy + k.r + 6], [k.cx - w / 2, k.cy - k.r - 6 - h]]; for (let j = 1; j < 6; j++)spots.push([R, mid + j * (h + 4)], [L, mid - j * (h + 4)]);
                         const [x, y] = spots.map(q => keep(...q)).find(q => !hit(...q, w, h)) || keep(R, mid); used.push([x, y, w, h]);
