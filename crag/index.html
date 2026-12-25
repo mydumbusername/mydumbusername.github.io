@@ -893,6 +893,19 @@
             background: linear-gradient(color-mix(in srgb, var(--k) 8%, transparent), color-mix(in srgb, var(--k) 18%, transparent))
         }
 
+        #more {
+            display: block;
+            margin: 4px auto 14px;
+            padding: 8px 20px;
+            font-weight: 600
+        }
+
+        :root[data-look] #more {
+            background: var(--btn);
+            border-color: var(--edge);
+            box-shadow: var(--key)
+        }
+
         #look {
             margin-left: auto;
             align-self: center;
@@ -1193,7 +1206,7 @@
             }
         }
         function gbtn(t, col, row, h) { const b = document.createElement('button'); b.textContent = t; b.style.gridArea = row + '/' + col; if (h) b.className = 'h'; b.onclick = () => addRow(t); G.append(b) }
-        for (let i = 5; i < 10; i++)gbtn('5.' + i, 1, i - 4, 1);
+        for (let i = 5; i < 10; i++)gbtn(i === 5 ? '≤5.5' : '5.' + i, 1, i - 4, 1);
         for (let n = 10; n < 16; n++) { gbtn('5.' + n, n - 8, 1, 1);[...'abcd'].forEach((l, i) => gbtn('5.' + n + l, n - 8, i + 2)) }
         function fitP() { const p = $('#P'), a = $('#add').clientWidth - 16; if (a <= 0) return; p.style.fontSize = '17px'; const g = document.createRange(); g.selectNodeContents(p); const w = g.getBoundingClientRect().width; if (w > a) p.style.fontSize = (17 * a / w * .98) + 'px' }
         new ResizeObserver(() => fitP()).observe($('#add')); document.fonts.addEventListener('loadingdone', fitP);
@@ -1234,7 +1247,7 @@
         };
         const inPlace = c => !sS.size && !sA.size || sS.has(c.st) || sA.has(c.ak);
         const cut = r => r.s && (r.exact ? r.s : r.s - .5);
-        const fits = (c, r) => (r.g.length > 4 || +r.g.slice(2) < 10 ? c.g === r.g : c.g.slice(0, -1) === r.g) && (!r.h || c.h > 0 && c.h <= r.h) && (!r.s || c.s >= cut(r));
+        const fits = (c, r) => (r.g === '≤5.5' ? c.g.length < 4 && +c.g.slice(2) <= 5 : r.g.length > 4 || +r.g.slice(2) < 10 ? c.g === r.g : c.g.slice(0, -1) === r.g) && (!r.h || c.h > 0 && c.h <= r.h) && (!r.s || c.s >= cut(r));
         function match(list) {
             if (list.length < rows.length) return; const own = Array(rows.length); let n = 0;
             for (const c of list) { const seen = new Set, go = x => { for (let i = 0; i < rows.length; i++)if (x.m >> i & 1 && !seen.has(i)) { seen.add(i); if (!own[i] || go(own[i])) { own[i] = x; return true } } return false }; if (go(c) && ++n === rows.length) return own }
@@ -1263,7 +1276,7 @@
             for (const c of view) { const k = c.x + ',' + c.y; let p = pts.get(k); if (!p) { pts.set(k, p = { x: c.x, y: c.y, c: [] }); const g = Math.floor(c.x / cell) + ',' + Math.floor(c.y / cell); (grid.get(g) || grid.set(g, []).get(g)).push(p) } p.c.push(c) }
             const seeds = []; for (const p of pts.values()) { const g = greedy(p, 2 * lim); if (g <= 2 * lim) seeds.push({ p, g, q: greedy.q, n: greedy.n }) }
             seeds.sort(rank); const out = [];
-            while (out.length < 26 && seeds.length) {
+            while (out.length <= limit && seeds.length) {
                 let top = null, i = 0; const s0 = seeds[0];
                 if (s0.p.used || (s0.g = greedy(s0.p, 2 * lim)) > 2 * lim) { seeds.shift(); continue }
                 s0.q = greedy.q; s0.n = greedy.n;
@@ -1273,26 +1286,46 @@
                 const m = members(top); if (!m) { seeds.shift(); continue }
                 const n = near(top.p, 2 * top.r + 1e-6).filter(o => Math.hypot(o.X - top.x, o.Y - top.y) <= top.r + 1e-6).reduce((a, o) => a + o.q.c.length, 0); out.push({ c: m, d: top.r * 2, q: avg(m), n }); for (const c of m) { const p = pts.get(c.x + ',' + c.y); p.used = true }
             }
-            more = out.length > 25; if (more) out.length = 25;
-            return out.sort((a, b) => Math.round(a.d * 528) - Math.round(b.d * 528) || b.q - a.q || b.n - a.n)
+            more = out.length > limit; if (more) out.length = limit;
+            const order = (a, b) => Math.round(a.d * 528) - Math.round(b.d * 528) || b.q - a.q || b.n - a.n, pages = []; for (let i = 0; i < out.length; i += 25) pages.push(...out.slice(i, i + 25).sort(order)); return pages
         }
         const SPIN = '<i class="spin" role="status" aria-label="Loading"></i>';
-        let timer, more = false, lastK = 0, lastSig = '[]';
+        let timer, more = false, limit = 25, loading = false;
+        function results() {
+            groups = !rows.length ? [] : rows.length === 1 ? [...view].sort((a, b) => b.s - a.s).slice(0, limit + 175).map(c => ({ c: [c], d: 0 })) : find();
+            if (rows.length === 1) more = view.length > groups.length;
+            for (const g of groups) g.k = rows.map(r => r.k); table()
+        }
+        function count() {
+            $('#N').textContent = rows.length > 1 ? more ? `Showing top ${limit} matches` : groups.length + (groups.length === 1 ? ' match' : ' matches') : (rows.length && more ? `Top ${groups.length} of ` : '') + view.length.toLocaleString() + (!rows.length ? ' climbs' : view.length === 1 ? ' match' : ' matches');
+            const k = rows.length > 1 ? groups.length : view.length; $('#K').textContent = k.toLocaleString() + (rows.length > 1 && more ? '+' : ''); return k
+        }
+        function showMore(button) {
+            if (loading) return; button.disabled = true; button.innerHTML = SPIN; const at = rows;
+            setTimeout(() => {
+                if (loading || at !== rows) return; const top = $('#T').scrollTop; limit += 25; results(); $('#T').scrollTop = top; count();
+                document.querySelectorAll('tbody').forEach(b => b.classList.toggle('on', +b.dataset.i === sel));
+                if (rows.length > 1) { shown = groups.flatMap(g => g.c); farOn = new Set(shown.filter(c => !mainland(c)).map(c => c.st)) }
+                const badge = $('#K'); badge.className = ''; void badge.offsetWidth; badge.className = 'hot pulse'; draw()
+            }, 30)
+        }
         function run(wait) {
-            clearTimeout(timer); $('nav button:nth-child(2)').classList.toggle('cue', !rows.length && !!(sS.size || sA.size)); $('#N').innerHTML = SPIN; $('#K').innerHTML = SPIN; $('#K').className = 'load'; timer = setTimeout(() => {
+            clearTimeout(timer); limit = 25; loading = true; $('nav button:nth-child(2)').classList.toggle('cue', !rows.length && !!(sS.size || sA.size)); $('#N').innerHTML = SPIN; $('#K').innerHTML = SPIN; $('#K').className = 'load'; timer = setTimeout(() => {
                 sel = -1;
                 view = all.filter(c => { if (!inPlace(c)) return false; c.m = 0; rows.forEach((r, i) => { if (fits(c, r)) c.m |= 1 << i }); return !rows.length || c.m });
-                groups = !rows.length ? [] : rows.length === 1 ? [...view].sort((a, b) => b.s - a.s).slice(0, 200).map(c => ({ c: [c], d: 0 })) : find();
-                for (const g of groups) g.k = rows.map(r => r.k); table(); $('#N').textContent = (rows.length > 1 ? more ? 'Showing top 25 groups' : groups.length + (groups.length === 1 ? ' group' : ' groups') : (rows.length && view.length > 200 ? 'Top 200 of ' : '') + view.length.toLocaleString() + ' climbs'); const k = rows.length > 1 ? groups.length : view.length; $('#K').textContent = k.toLocaleString() + (rows.length > 1 && more ? '+' : ''); const sig = JSON.stringify(rows); $('#K').className = rows.length && k ? (sig !== lastSig && k !== lastK ? 'hot pulse' : 'hot') : ''; lastK = k; lastSig = sig; $('#NR').classList.toggle('need', rows.length > 1 && !groups.length); shown = rows.length > 1 ? groups.flatMap(g => g.c) : view; drawRows(); fit(shown)
+                results(); loading = false; const k = count(); void $('#K').offsetWidth; $('#K').className = !rows.length ? '' : k ? 'hot pulse' : 'pulse'; $('#NR').classList.toggle('need', rows.length > 1 && !groups.length); shown = rows.length > 1 ? groups.flatMap(g => g.c) : rows.length ? view : view.filter(mainland); farOn = new Set(shown.filter(c => !mainland(c)).map(c => c.st)); tip = null; drawRows(); fit(shown)
             }, typeof wait === 'number' ? wait : 30)
         }
         const dist = m => m < .19 ? Math.round(m * 528) * 10 + ' ft' : m.toFixed(2) + ' mi';
         const Q = '<span class="q" title="Unknown" aria-label="Unknown">?</span>', BINER = '<svg viewBox="0 0 16 16" aria-label="bolts" role="img"><path d="M12 5.5V5a4 4 0 0 0-8 0v7a2.8 2.8 0 0 0 5.6 0v-.8"/><path d="M12 5.5 9.6 11.2" stroke-width="1"/></svg>';
-        function table() { $('#T').innerHTML = !rows.length ? '<div class="empty">Add some climb constraints</div>' : !groups.length ? '<div class="empty">No matches.<br>Increase nearby range or remove climb constraints.</div>' : '<table class="' + (rows.length > 1 ? 'grouped' : '') + '"><thead><tr><th>Rating<th>Grade<th>Name<th class="cr">Crag<th>Bolts<th>Height</tr></thead>' + groups.map((g, i) => `<tbody data-i="${i}" tabindex="0">${rows.length > 1 ? `<tr><td colspan="6"><i class="no">${i + 1}</i>${esc(g.c[0].a)}, ${esc(g.c[0].st)} <span>within ${g.d < .002 ? 'a few feet' : dist(g.d)}</span></td></tr>` : ''}${g.c.map((c, j) => `<tr style="--k:${tint(g.k[j])}"><td class="rt"><span class="sr" style="--f:${(c.s || 0) * 25}%" aria-hidden="true">★★★★</span> ${c.s ? c.s.toFixed(1) : Q}<td><span class="gr">${c.g}</span><td>${c.id ? `<a href="https://www.mountainproject.com/route/${c.id}" target="_blank" rel="noopener">${esc(c.n)}</a>` : esc(c.n)}<small class="sub">${esc(c.cr)}</small><td class="cr">${esc(c.cr)}<td class="bt"><span class="num">${c.b ?? Q}</span>${BINER}<td class="ht"><span class="num">${c.h || Q}</span> ft</tr>`).join('')}</tbody>`).join('') + '</table>' }
-        function pick(e) { if (e.target.closest('a')) return; const t = e.target.closest('tbody'); if (!t) return; const i = +t.dataset.i; sel = sel === i ? -1 : i; document.querySelectorAll('tbody').forEach(b => b.classList.toggle('on', +b.dataset.i === sel)); if (sel >= 0) focusSel(); draw() }
+        function table() { $('#T').innerHTML = !rows.length ? '<div class="empty">Add some climb constraints</div>' : !groups.length ? '<div class="empty">No matches.<br>Increase nearby range or remove climb constraints.</div>' : '<table class="' + (rows.length > 1 ? 'grouped' : '') + '"><thead><tr><th>Rating<th>Grade<th>Name<th class="cr">Crag<th>Bolts<th>Height</tr></thead>' + groups.map((g, i) => `<tbody data-i="${i}" tabindex="0">${rows.length > 1 ? `<tr><td colspan="6"><i class="no">${i + 1}</i>${esc(g.c[0].a)}, ${esc(g.c[0].st)} <span>within ${g.d < .002 ? 'a few feet' : dist(g.d)}</span></td></tr>` : ''}${g.c.map((c, j) => `<tr style="--k:${tint(g.k[j])}"><td class="rt"><span class="sr" style="--f:${(c.s || 0) * 25}%" aria-hidden="true">★★★★</span> ${c.s ? c.s.toFixed(1) : Q}<td><span class="gr">${c.g}</span><td>${c.id ? `<a href="https://www.mountainproject.com/route/${c.id}" target="_blank" rel="noopener">${esc(c.n)}</a>` : esc(c.n)}<small class="sub">${esc(c.cr)}</small><td class="cr">${esc(c.cr)}<td class="bt"><span class="num">${c.b ?? Q}</span>${BINER}<td class="ht"><span class="num">${c.h || Q}</span> ft</tr>`).join('')}</tbody>`).join('') + '</table>' + (more ? '<button id="more">Show 25 more</button>' : '') }
+        function pick(e) { const extra = e.target.closest('#more'); if (extra) { if (e.type === 'click') showMore(extra); return } if (e.target.closest('a')) return; const t = e.target.closest('tbody'); if (!t) return; const i = +t.dataset.i; sel = sel === i ? -1 : i; tip = null; document.querySelectorAll('tbody').forEach(b => b.classList.toggle('on', +b.dataset.i === sel)); if (sel >= 0) focusSel(); draw() }
         document.fonts.addEventListener('loadingdone', () => draw()); $('#T').onclick = pick; $('#T').onpointerover = $('#T').onpointerdown = e => $('#T').classList.toggle('mouse', e.pointerType === 'mouse'); $('#T').onkeydown = e => { if (e.key === 'Enter') pick(e) }; $('#D').onchange = run;
         const cv = $('canvas'), cx = cv.getContext('2d'); let z = 1, ox = 0, oy = 0, W = 0, H = 0, raf, target = [];
-        let far = false; const MAIN = STATES.filter(([[x, y]]) => x > -126 && x < -66 && y > 24 && y < 50), FAR = STATES.filter(([[x, y]]) => x < -129 && x > -180 && y > 50 || x < -154 && y > 15 && y < 23);
+        const MAIN = STATES.filter(([[x, y]]) => x > -126 && x < -66 && y > 24 && y < 50),
+            FAR = { Alaska: STATES.filter(([[x, y]]) => x < -129 && x > -180 && y > 50), Hawaii: STATES.filter(([[x, y]]) => x < -154 && y > 15 && y < 23) };
+        let farOn = new Set, tip = null;
+        const mainland = c => !(c.st in FAR), onMap = ([x, y]) => { const st = y > 50 && (x < -129 || x > 170) ? 'Alaska' : y < 30 && x < -154 ? 'Hawaii' : ''; return !st || farOn.has(st) };
         const px = x => x * .79, py = y => -Math.log(Math.tan(Math.PI / 4 + y * Math.PI / 360)) * 180 / Math.PI * .79;
         let goal, glid, placed = false;
         function stop() { cancelAnimationFrame(glid); goal = null }
@@ -1310,8 +1343,8 @@
             const n = Math.min(goal ? goal.z : z, (W - 80) / Math.max(c - a, 1e-9), (H - 80) / Math.max(d - b, 1e-9)); glide(n, W / 2 - (a + c) / 2 * n, H / 2 - (b + d) / 2 * n, snap ? 0 : 450)
         }
         function fit(l, snap) {
-            target = l; if (!W || !H) return; let q = l.length ? l : view.length ? view : all; const picked = [...sS, ...sA].some(k => /^(Alaska|Hawaii)/.test(k)), main = q.filter(c => c.st !== 'Alaska' && c.st !== 'Hawaii'); if (!picked && main.length) q = main; far = q.length !== main.length;
-            if (!rows.length && !sS.size && !sA.size) q = [[-124.8, 24.5], [-66.9, 49.4]].map(([x, y]) => ({ X: px(x), Y: py(y) })); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of q) { a = Math.min(a, p.X); c = Math.max(c, p.X); b = Math.min(b, p.Y); d = Math.max(d, p.Y) }
+            target = l; if (!W || !H) return; const picked = [...sS, ...sA].some(k => /^(Alaska|Hawaii)/.test(k)), main = l.filter(mainland); let q = !picked && main.length ? main : l.length ? l : view.filter(mainland);
+            if (!q.length || !rows.length && !sS.size && !sA.size) q = [[-124.8, 24.5], [-66.9, 49.4]].map(([x, y]) => ({ X: px(x), Y: py(y) })); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of q) { a = Math.min(a, p.X); c = Math.max(c, p.X); b = Math.min(b, p.Y); d = Math.max(d, p.Y) }
             const n = Math.min((W - 40) / Math.max(c - a, .2), (H - 40) / Math.max(d - b, .2)); glide(n, W / 2 - (a + c) / 2 * n, H / 2 - (b + d) / 2 * n, snap || !placed ? 0 : 450); placed = true
         }
         const seenLines = new WeakMap;
@@ -1325,15 +1358,15 @@
             cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
                 const s = getComputedStyle(document.documentElement), col = n => s.getPropertyValue(n), r = devicePixelRatio; cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, W, H);
                 const at = (x, y) => [px(x) * z + ox, py(y) * z + oy], path = (ls, c, w) => { cx.strokeStyle = col(c); cx.lineWidth = w; cx.beginPath(); for (const l of ls) trace(l); cx.stroke() };
-                const land = far ? MAIN.concat(FAR) : MAIN; cx.fillStyle = col('--land'); cx.beginPath(); for (const l of land) if (trace(l)) cx.closePath(); cx.fill();
+                const land = MAIN.concat(...[...farOn].map(n => FAR[n])); cx.fillStyle = col('--land'); cx.beginPath(); for (const l of land) if (trace(l)) cx.closePath(); cx.fill();
                 if (M) {
-                    cx.save(); cx.beginPath(); for (const l of land) if (trace(l)) cx.closePath(); cx.clip(); cx.fillStyle = col('--water'); for (const l of M.lakes) { cx.beginPath(); if (trace(l)) cx.fill() } cx.restore();
-                    if (z > 40) path(M.counties, '--county', .7); if (z > 15) path(M.roads, '--road', z > 200 ? 2.5 : 1.2)
+                    cx.save(); cx.beginPath(); for (const l of land) if (trace(l)) cx.closePath(); cx.clip(); cx.fillStyle = col('--water'); for (const l of M.lakes.filter(l => onMap(l[0]))) { cx.beginPath(); if (trace(l)) cx.fill() } cx.restore();
+                    if (z > 40) path(M.counties.filter(l => onMap(l[0])), '--county', .7); if (z > 15) path(M.roads.filter(l => onMap(l[0])), '--road', z > 200 ? 2.5 : 1.2)
                 }
                 path(land, '--mut', 1);
                 const tri = (x, y, r) => { cx.moveTo(x, y - r); cx.lineTo(x + r * .9, y + r * .6); cx.lineTo(x - r * .9, y + r * .6); cx.closePath() }; cx.fillStyle = col('--acc'); cx.globalAlpha = sel >= 0 ? .4 : 1; cx.beginPath(); let k = 0; for (const p of spots(shown)) { const x = p.X * z + ox, y = p.Y * z + oy; if (x > 0 && y > 0 && x < W && y < H) { tri(x, y, 4.5); if (++k % 500 === 0) { cx.fill(); cx.beginPath() } } } cx.fill(); cx.globalAlpha = 1;
                 const boxes = [], text = (t, x, y, c, f) => { if (x < 0 || y < 0 || x > W || y > H) return; cx.font = f; const w = cx.measureText(t).width; if (boxes.some(b => x < b[0] + b[2] && x + w > b[0] && Math.abs(y - b[1]) < 13)) return; boxes.push([x, y, w]); cx.lineWidth = 3; cx.strokeStyle = col('--card'); cx.strokeText(t, x, y); cx.fillStyle = col(c); cx.fillText(t, x, y) };
-                if (M) { let n = 0; const max = z < 60 ? 12 : z < 300 ? 40 : 200; for (const [t, a, b] of M.towns) { const [x, y] = at(a, b); if (x < 0 || y < 0 || x > W || y > H) continue; cx.fillStyle = col('--mut'); cx.fillRect(x - 1.5, y - 1.5, 3, 3); text(t, x + 5, y + 4, '--mut', '12px ' + col('--font')); if (++n >= max) break } }
+                if (M) { let n = 0; const max = z < 60 ? 12 : z < 300 ? 40 : 200; for (const [t, a, b] of M.towns) { const [x, y] = at(a, b); if (x < 0 || y < 0 || x > W || y > H || !onMap([a, b])) continue; cx.fillStyle = col('--mut'); cx.fillRect(x - 1.5, y - 1.5, 3, 3); text(t, x + 5, y + 4, '--mut', '12px ' + col('--font')); if (++n >= max) break } }
                 if (sel >= 0) {
                     const cl = [], F = '600 13px ' + col('--font');
                     for (const c of groups[sel].c) { const x = c.X * z + ox, y = c.Y * z + oy, k = cl.find(k => Math.hypot(k.x - x, k.y - y) < 28); if (k) k.m.push({ c, x, y }); else cl.push({ x, y, m: [{ c, x, y }] }) }
@@ -1343,7 +1376,7 @@
                     }
                     const used = cl.map(k => [k.cx - k.r, k.cy - k.r, 2 * k.r, 2 * k.r]), hit = (x, y, w, h) => used.some(u => x < u[0] + u[2] && x + w > u[0] && y < u[1] + u[3] && y + h > u[1]);
                     cl.forEach((k, i) => {
-                        if (k.cx < 0 || k.cy < 0 || k.cx > W || k.cy > H) return; const t = k.m.map(p => p.c.n + '  ' + p.c.g); if (!i) t.unshift(groups[sel].c[0].cr);
+                        if (k.cx < 0 || k.cy < 0 || k.cx > W || k.cy > H) return; const t = k.m.map(p => p.c.n + '  ' + p.c.g); if (!i) t.unshift(groups[sel].c[0].a);
                         cx.font = F; const w = Math.max(...t.map(l => cx.measureText(l).width)) + 16, h = t.length * 17 + 8, R = k.cx + k.r + 6, L = k.cx - k.r - 6 - w, mid = k.cy - h / 2, keep = (x, y) => [Math.max(4, Math.min(x, W - w - 4)), Math.max(4, Math.min(y, H - h - 4))];
                         const spots = [[R, mid], [L, mid], [k.cx - w / 2, k.cy + k.r + 6], [k.cx - w / 2, k.cy - k.r - 6 - h]]; for (let j = 1; j < 6; j++)spots.push([R, mid + j * (h + 4)], [L, mid - j * (h + 4)]);
                         const [x, y] = spots.map(q => keep(...q)).find(q => !hit(...q, w, h)) || keep(R, mid); used.push([x, y, w, h]);
@@ -1353,14 +1386,30 @@
                         t.forEach((l, n) => { cx.fillStyle = col(!i && !n ? '--mut' : '--ink'); cx.fillText(l, x + 8, y + 17 + n * 17) })
                     })
                 }
+                if (tip) {
+                    const F = '600 13px ' + col('--font'), x = tip.X * z + ox, y = tip.Y * z + oy; cx.font = F;
+                    const w = Math.max(...tip.names.map(n => cx.measureText(n).width)) + 16, h = tip.names.length * 17 + 8, bx = Math.max(4, Math.min(x - w / 2, W - w - 4)), by = y - h - 12 < 4 ? y + 12 : y - h - 12;
+                    cx.fillStyle = col('--card'); cx.strokeStyle = col('--acc'); cx.lineWidth = 1.5; cx.beginPath(); cx.roundRect(bx, by, w, h, 6); cx.fill(); cx.stroke();
+                    cx.fillStyle = col('--ink'); tip.names.forEach((n, i) => cx.fillText(n, bx + 8, by + 17 + i * 17))
+                }
                 const mi = z * .79 / 69.17 / Math.cos(2 * Math.atan(Math.exp(-(H / 2 - oy) / z / .79 * Math.PI / 180)) - Math.PI / 2); const s2 = [.1, .25, .5, 1, 2, 5, 10, 25, 50, 100, 250, 500, 1000].filter(v => v * mi <= 110).pop() || .1; cx.strokeStyle = col('--ink'); cx.lineWidth = 2; cx.strokeRect(10, H - 12, s2 * mi, 1); text(s2 + ' mi', 10, H - 18, '--ink', '12px ' + col('--font'))
             })
         }
         new ResizeObserver(() => { W = cv.clientWidth; H = cv.clientHeight; if (!W) return; cv.width = W * devicePixelRatio; cv.height = H * devicePixelRatio; sel >= 0 ? focusSel(true) : fit(target, true) }).observe(cv);
         function zoom(f, x, y) { f = Math.min(f, 4e6 / z); z *= f; ox = x - (x - ox) * f; oy = y - (y - oy) * f; draw() }
         cv.onwheel = e => { e.preventDefault(); stop(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? 16 : 1) * .002), e.offsetX, e.offsetY) };
-        const P = new Map; cv.onpointerdown = e => { stop(); cv.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.offsetX, e.offsetY]) };
-        cv.onpointerup = cv.onpointercancel = e => P.delete(e.pointerId);
+        function tapMap(x, y, reach) {
+            if (sel >= 0) { sel = -1; document.querySelectorAll('tbody.on').forEach(b => b.classList.remove('on')) }
+            const near = []; for (const p of shown) { const d = Math.hypot(p.X * z + ox - x, p.Y * z + oy - y); if (d <= reach) near.push({ p, d }) }
+            near.sort((a, b) => a.d - b.d); const names = [...new Set(near.map(n => `${n.p.a}, ${n.p.st}`))];
+            if (names.length > 4) names.splice(3, names.length, `+${names.length - 3} more, zoom in`);
+            const same = tip && near.length && tip.names.join() === names.join();
+            tip = near.length && !same ? { X: near[0].p.X, Y: near[0].p.Y, names } : null; draw()
+        }
+        let tapAt = null;
+        const P = new Map; cv.onpointerdown = e => { stop(); tapAt = P.size ? null : [e.offsetX, e.offsetY]; cv.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.offsetX, e.offsetY]) };
+        cv.onpointerup = e => { P.delete(e.pointerId); if (tapAt && Math.hypot(e.offsetX - tapAt[0], e.offsetY - tapAt[1]) < 8) tapMap(e.offsetX, e.offsetY, e.pointerType === 'mouse' ? 9 : 18); tapAt = null };
+        cv.onpointercancel = e => { P.delete(e.pointerId); tapAt = null };
         cv.onpointermove = e => {
             const o = P.get(e.pointerId); if (!o) return; const n = [e.offsetX, e.offsetY], q = [...P].find(([k]) => k !== e.pointerId)?.[1];
             if (q) { zoom(Math.hypot(n[0] - q[0], n[1] - q[1]) / (Math.hypot(o[0] - q[0], o[1] - q[1]) || 1), (n[0] + q[0]) / 2, (n[1] + q[1]) / 2); ox += (n[0] - o[0]) / 2; oy += (n[1] - o[1]) / 2 } else { ox += n[0] - o[0]; oy += n[1] - o[1] } P.set(e.pointerId, n); draw()
@@ -1370,7 +1419,7 @@
         matchMedia('(prefers-color-scheme:dark)').onchange = draw; new MutationObserver(draw).observe(document.documentElement, { attributes: true });
         (async () => {
             const unzip = b => new Response(new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).json();[D, M] = await Promise.all([unzip(B), unzip(MAP)]);
-            all = D.r.map(([s, a, cr, n, st, g, b, h, y, x, id]) => ({ id, st: D.s[s], a: D.a[a], ak: D.s[s] + '|' + D.a[a], cr, n, s: st / 10, g, b, h, x, y, X: px(x), Y: py(y) }));
+            all = D.r.map(([s, a, cr, n, st, g, b, h, y, x, id]) => ({ id, st: D.s[s], a: D.a[a], ak: D.s[s] + '|' + D.a[a], cr, n, s: st > 0 ? st / 10 : 0, g, b, h, x, y, X: px(x), Y: py(y) }));
             for (const s of D.s) tree.set(s, new Set); for (const c of all) tree.get(c.st).add(c.a); for (const [s, a] of tree) tree.set(s, [...a].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }))); drawTree(); table(); run()
         })();
     </script>
