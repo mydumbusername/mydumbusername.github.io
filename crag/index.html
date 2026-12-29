@@ -1795,8 +1795,8 @@
         function flash() { const a = $('#add'); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash') }
         let drawn = '';
         function placeCue() { flash(); const t = $('nav button:nth-child(2)'); if (t.classList.contains('cue')) { t.classList.remove('cue'); void t.offsetWidth; t.classList.add('cue') } }
-        let freed;
-        function busy(ms) { if (calm) return; const a = $('#add'), f = a.contains(document.activeElement) && document.activeElement.matches(':focus-visible') ? document.activeElement : null; clearTimeout(freed); a.inert = true; a.classList.add('busy'); freed = setTimeout(() => { a.inert = false; a.classList.remove('busy'); if (f && document.activeElement === document.body) f.focus({ preventScroll: true }) }, ms) }
+        let freed, stale = false;
+        function busy(ms) { if (calm) return; const a = $('#add'), f = a.contains(document.activeElement) && document.activeElement.matches(':focus-visible') ? document.activeElement : null; clearTimeout(freed); a.inert = true; a.classList.add('busy'); freed = setTimeout(function free() { if (stale) { freed = setTimeout(free, 30); return } a.inert = false; a.classList.remove('busy'); if (f && document.activeElement === document.body) f.focus({ preventScroll: true }) }, ms) }
         G.onpointerover = G.onpointerdown = e => G.classList.toggle('mouse', e.pointerType === 'mouse');
         const STAR = ['o', 'f'].map(c => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6-5.9-3.3-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>`).join('');
         function addRow(g) {
@@ -1961,17 +1961,17 @@
         const gradeKeys = g => g.length > 4 ? [g, g.slice(0, -1)] : +g.slice(2) <= 5 ? ['≤5.5'] : [g];
         let gradeJob = 0, locked = false, hot = '', next = '';
         // controls stay locked while stars and heights are worked out, except the one just adjusted (hot)
-        function busy(on) { locked = on; $('#G').inert = $('#style').inert = on; paintCards() }
+        function lockUI(on) { locked = stale = on; $('#G').inert = $('#style').inert = on; paintCards() }
         function gradeHints() {
             const job = ++gradeJob, left = new Set([...G.children].map(b => b.firstChild.textContent));
             sweep(job, rows, c => gradeKeys(c.g), left, () => {
-                for (const b of G.children) { const none = left.has(b.firstChild.textContent); b.classList.toggle('none', none) }
+                for (const b of G.children) { const none = left.has(b.firstChild.textContent); b.classList.toggle('none', none) }; G.inert = stale = false
                 starHints(job, 0)
             })
         }
         // for each climb card in turn: the stars and heights that could still be chosen, keeping the other cards as they are
         function starHints(job, i) {
-            const r = rows[i]; if (!r) { busy(false); return }
+            const r = rows[i]; if (!r) { lockUI(false); return }
             bounds(job, i, { g: r.g, h: r.h }, c => c.s, found => { r.sr = found; r.ps = false; paintCards(); heightHints(job, i) })
         }
         function heightHints(job, i) {
@@ -2021,7 +2021,7 @@
                 const max = starsLeft(r), top = Math.ceil(r.s), stale = r.s > 0 && r.sr && cut(r) > r.sr.hi;
                 const stars = el.querySelector('.stars'), busyStars = !!r.ps && hot !== i + ':stars', load = busyStars && r.sr === undefined;
                 settle(stars, load, busyStars && !load);
-                stars.inert = locked && hot !== i + ':stars'; el.querySelector('.del').inert = locked;
+                stars.inert = locked && hot !== i + ':stars';
                 el.querySelectorAll('.stars button').forEach(b => { const v = +b.dataset.v; b.hidden = !load && v > Math.max(max, top); b.classList.toggle('bad', !!stale && v <= top && (top > max ? v > max : v === top)) });
                 const input = el.querySelector('input[type=range]'); if (input && input !== dragging) paintSlider(input, r, r.h);
                 if (input) { const on = !!r.ph && hot !== i + ':range'; settle(input, on && r.hr === undefined, on && r.hr !== undefined) }
@@ -2070,7 +2070,7 @@
             step()
         }
         function run(wait) {
-            clearTimeout(timer); gradeJob++; hot = next; next = ''; for (const r of rows) r.ps = r.ph = true; busy(true); limit = 25; loading = true; $('nav button:nth-child(2)').classList.toggle('cue', !rows.length && !!(sS.size || sA.size)); $('#N').innerHTML = SPIN; $('#K').innerHTML = SPIN; $('#K').className = 'load'; timer = setTimeout(() => {
+            clearTimeout(timer); gradeJob++; hot = next; next = ''; for (const r of rows) r.ps = r.ph = true; lockUI(true); limit = 25; loading = true; $('nav button:nth-child(2)').classList.toggle('cue', !rows.length && !!(sS.size || sA.size)); $('#N').innerHTML = SPIN; $('#K').innerHTML = SPIN; $('#K').className = 'load'; timer = setTimeout(() => {
                 sel = -1;
                 view = all.filter(c => { if (!inPlace(c)) return false; c.m = 0; rows.forEach((r, i) => { if (fits(c, r)) c.m |= 1 << i }); return !rows.length || c.m });
                 results(); loading = false; const k = count(); void $('#K').offsetWidth; $('#K').className = !rows.length ? '' : k ? 'hot pulse' : 'pulse'; $('#NR').classList.toggle('need', rows.length > 1 && !groups.length); shown = rows.length > 1 ? groups.flatMap(g => g.c) : view; tip = null; drawRows(); if (keep) { keep = false; target = shown; draw() } else fit(shown); gradeHints()
