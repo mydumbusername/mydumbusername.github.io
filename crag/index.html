@@ -400,11 +400,35 @@
             cursor: grab
         }
 
-        #fit {
+        #fit,
+        #lim {
+            display: flex;
+            align-items: center;
+            gap: 5px;
             position: absolute;
             right: 8px;
             top: 8px;
-            padding: 3px 10px
+            padding: 3px 7px
+        }
+
+        #lim {
+            gap: 3px;
+            top: auto;
+            bottom: 8px
+        }
+
+        #lim[hidden] {
+            display: none
+        }
+
+        :is(#fit, #lim) svg {
+            width: 13px;
+            height: 13px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.2;
+            opacity: .7;
+            stroke-linejoin: round
         }
 
         .bar {
@@ -967,7 +991,7 @@
             color: var(--acc)
         }
 
-        :root[data-look] :is(#G button, #clr, #fit, select, nav button, .del) {
+        :root[data-look] :is(#G button, #clr, #fit, #lim, select, nav button, .del) {
             background: var(--btn);
             border-color: var(--edge);
             box-shadow: var(--key);
@@ -1558,6 +1582,127 @@
             color: var(--mut);
             opacity: .55
         }
+
+        /* loading: a wave across the stars and a light glide along the slider, the same for new and rechecked values */
+        .stars:is(.load, .wait) svg {
+            animation: wave .9s ease-in-out infinite
+        }
+
+        .stars:is(.load, .wait) button:nth-child(2) svg {
+            animation-delay: .1s
+        }
+
+        .stars:is(.load, .wait) button:nth-child(3) svg {
+            animation-delay: .2s
+        }
+
+        .stars:is(.load, .wait) button:nth-child(4) svg {
+            animation-delay: .3s
+        }
+
+        .stars.load .f {
+            display: none
+        }
+
+        @keyframes wave {
+
+            0%,
+            60%,
+            100% {
+                opacity: 1
+            }
+
+            30% {
+                opacity: .3
+            }
+        }
+
+        @property --x {
+            syntax: '<percentage>';
+            inherits: true;
+            initial-value: 0%
+        }
+
+        @property --glow {
+            syntax: '<percentage>';
+            inherits: true;
+            initial-value: 70%
+        }
+
+        .row input[type=range]:is(.load, .wait) {
+            animation: glide 1s ease-in-out infinite alternate;
+            transition: --glow .25s
+        }
+
+        .row input[type=range].out {
+            --glow: 0%
+        }
+
+        @keyframes glide {
+            to {
+                --x: 100%
+            }
+        }
+
+        .row input[type=range].wait::-webkit-slider-runnable-track {
+            background: linear-gradient(90deg, transparent, color-mix(in srgb, #fff var(--glow), transparent), transparent) var(--x) 0 / 70% 100% no-repeat, linear-gradient(90deg, var(--grey) var(--s), var(--in) 0 var(--m), var(--out) 0 var(--e), transparent 0)
+        }
+
+        .row input[type=range].load::-webkit-slider-runnable-track {
+            background: linear-gradient(90deg, transparent, color-mix(in srgb, #fff var(--glow), transparent), transparent) var(--x) 0 / 70% 100% no-repeat, color-mix(in srgb, var(--mut) 40%, var(--line))
+        }
+
+        .row input[type=range].load::-webkit-slider-thumb {
+            visibility: hidden
+        }
+
+        .row input[type=range].wait::-moz-range-track {
+            background: linear-gradient(90deg, transparent, color-mix(in srgb, #fff var(--glow), transparent), transparent) var(--x) 0 / 70% 100% no-repeat, linear-gradient(90deg, var(--grey) var(--s), var(--in) 0 var(--m), var(--out) 0 var(--e), transparent 0)
+        }
+
+        .row input[type=range].load::-moz-range-track {
+            background: linear-gradient(90deg, transparent, color-mix(in srgb, #fff var(--glow), transparent), transparent) var(--x) 0 / 70% 100% no-repeat, color-mix(in srgb, var(--mut) 40%, var(--line))
+        }
+
+        .row input[type=range].load::-moz-range-thumb {
+            visibility: hidden
+        }
+
+        /* the handle pulses lighter while its values are rechecked */
+        @property --lift {
+            syntax: '<number>';
+            inherits: true;
+            initial-value: 0
+        }
+
+        @property --fade {
+            syntax: '<number>';
+            inherits: true;
+            initial-value: 1
+        }
+
+        .row input[type=range]:is(.load, .wait) {
+            animation: glide 1s ease-in-out infinite alternate, lift .5s ease-in-out infinite alternate;
+            transition: --glow .25s, --fade .25s
+        }
+
+        .row input[type=range].out {
+            --fade: 0
+        }
+
+        @keyframes lift {
+            to {
+                --lift: .65
+            }
+        }
+
+        .row input[type=range].wait::-webkit-slider-thumb {
+            filter: contrast(calc((1 - var(--lift) * var(--fade)) / (1 + var(--lift) * var(--fade)))) brightness(calc(1 + var(--lift) * var(--fade)))
+        }
+
+        .row input[type=range].wait::-moz-range-thumb {
+            filter: contrast(calc((1 - var(--lift) * var(--fade)) / (1 + var(--lift) * var(--fade)))) brightness(calc(1 + var(--lift) * var(--fade)))
+        }
     </style>
 </head>
 
@@ -1619,7 +1764,11 @@
                 </div>
             </div>
         </section>
-        <section id="M"><canvas></canvas><button id="fit">Fit</button></section>
+        <section id="M"><canvas></canvas><button id="fit"><svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
+                </svg>Fit</button><button id="lim" hidden><svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M2 2h12L9.600 7.500V14.500l-3.200-1.800V7.500z" />
+                </svg>Limit to view</button></section>
         <section id="R">
             <div class="bar"><label id="NR">Nearby Range <select id="D">
                         <option value="0.05">250 ft</option>
@@ -1691,7 +1840,7 @@
         function commit(input, keys) {
             const r = range(input), h = +input.value > 120 ? 0 : +input.value, i = input.parentNode.dataset.i, focus = keys && input === document.activeElement;
             if (!usable(r) || h === r.h) return;
-            r.h = h; drawRows(); run();
+            r.h = h; next = i + ':range'; drawRows(); run();
             if (focus) $(`#L .row[data-i="${i}"] input[type=range]`)?.focus({ preventScroll: true });
         }
         $('#L').oninput = e => { const r = range(e.target); if (!r || !usable(r)) return; dragging = e.target; const v = snap(r, +e.target.value); slide(e.target, r, v) };
@@ -1709,7 +1858,7 @@
         };
         $('#L').onclick = e => {
             const b = e.target.closest('button'); if (!b) return; const row = b.closest('.row'), i = +row.dataset.i, r = rows[i];
-            if (b.className === 'del') { removeRow(row, r); return } if (b.dataset.v) { const v = +b.dataset.v, max = starsLeft(r); r.s = r.sr && v > max ? max : r.s === v && !r.exact ? 0 : v; r.exact = false }
+            if (b.className === 'del') { removeRow(row, r); return } if (b.dataset.v) { const v = +b.dataset.v, max = starsLeft(r); r.s = r.sr && v > max ? max : r.s === v && !r.exact ? 0 : v; r.exact = false; next = i + ':stars' }
             drawRows(); run()
         };
         const tree = new Map, open = new Set;
@@ -1810,7 +1959,9 @@
         // Fade the grade buttons that would leave no match if added (no star or height limit).
         // One pass over the crags answers every button at once, in short slices so the page stays responsive.
         const gradeKeys = g => g.length > 4 ? [g, g.slice(0, -1)] : +g.slice(2) <= 5 ? ['≤5.5'] : [g];
-        let gradeJob = 0;
+        let gradeJob = 0, locked = false, hot = '', next = '';
+        // controls stay locked while stars and heights are worked out, except the one just adjusted (hot)
+        function busy(on) { locked = on; $('#G').inert = $('#style').inert = on; paintCards() }
         function gradeHints() {
             const job = ++gradeJob, left = new Set([...G.children].map(b => b.firstChild.textContent));
             sweep(job, rows, c => gradeKeys(c.g), left, () => {
@@ -1820,13 +1971,13 @@
         }
         // for each climb card in turn: the stars and heights that could still be chosen, keeping the other cards as they are
         function starHints(job, i) {
-            const r = rows[i]; if (!r) return;
-            bounds(job, i, { g: r.g, h: r.h }, c => c.s, found => { r.sr = found; paintCards(); heightHints(job, i) })
+            const r = rows[i]; if (!r) { busy(false); return }
+            bounds(job, i, { g: r.g, h: r.h }, c => c.s, found => { r.sr = found; r.ps = false; paintCards(); heightHints(job, i) })
         }
         function heightHints(job, i) {
             const r = rows[i];
             bounds(job, i, { g: r.g, s: r.s, exact: r.exact }, c => c.h, found => {
-                r.hr = found;
+                r.hr = found; r.ph = false;
                 // only unknown (or off-scale) heights are left, so there is nothing to adjust: go back to Any
                 if (found && r.h && !usable(r) && !(found.hi && r.h >= found.lo)) { r.h = 0; drawRows(); run(); return }
                 paintCards(); starHints(job, i + 1)
@@ -1848,12 +1999,33 @@
             };
             attempt(0)
         }
+        // starts or ends a control's loading animation, ending only once it is back at rest
+        function settle(el, load, wait) {
+            const c = el.classList, loops = () => el.getAnimations({ subtree: true }).filter(a => a.animationName === 'wave');
+            if (load || wait) {
+                el.ending = null; c.remove('out'); c.toggle('load', load); c.toggle('wait', wait);
+                for (const a of loops()) { a.effect.updateTiming({ iterations: Infinity }); a.play() }
+                return
+            }
+            if (el.ending || !c.contains('load') && !c.contains('wait')) return;
+            const done = el.ending = {}, stop = () => { if (el.ending === done) { el.ending = null; c.remove('load', 'wait', 'out') } };
+            // slider: show the values at once and let the glow melt away over them
+            if (el.type === 'range') { c.remove('load'); c.add('wait', 'out'); setTimeout(stop, 250); return }
+            // stars: let each one finish the wave it is in
+            const all = loops(); for (const a of all) a.effect.updateTiming({ iterations: (a.effect.getComputedTiming().currentIteration ?? -1) + 1 });
+            Promise.all(all.map(a => a.finished)).then(stop, stop)
+        }
         function paintCards() {
             [...$('#L').children].forEach((el, i) => {
                 const r = rows[i]; if (!r) return;
                 const max = starsLeft(r), top = Math.ceil(r.s), stale = r.s > 0 && r.sr && cut(r) > r.sr.hi;
-                el.querySelectorAll('.stars button').forEach(b => { const v = +b.dataset.v; b.hidden = v > Math.max(max, top); b.classList.toggle('bad', !!stale && v <= top && (top > max ? v > max : v === top)) });
+                const stars = el.querySelector('.stars'), busyStars = !!r.ps && hot !== i + ':stars', load = busyStars && r.sr === undefined;
+                settle(stars, load, busyStars && !load);
+                stars.inert = locked && hot !== i + ':stars'; el.querySelector('.del').inert = locked;
+                el.querySelectorAll('.stars button').forEach(b => { const v = +b.dataset.v; b.hidden = !load && v > Math.max(max, top); b.classList.toggle('bad', !!stale && v <= top && (top > max ? v > max : v === top)) });
                 const input = el.querySelector('input[type=range]'); if (input && input !== dragging) paintSlider(input, r, r.h);
+                if (input) { const on = !!r.ph && hot !== i + ':range'; settle(input, on && r.hr === undefined, on && r.hr !== undefined) }
+                if (input) input.inert = locked && hot !== i + ':range';
             })
         }
         // which keys can one extra climb supply, alongside a climb for every entry in base
@@ -1898,10 +2070,10 @@
             step()
         }
         function run(wait) {
-            clearTimeout(timer); gradeJob++; limit = 25; loading = true; $('nav button:nth-child(2)').classList.toggle('cue', !rows.length && !!(sS.size || sA.size)); $('#N').innerHTML = SPIN; $('#K').innerHTML = SPIN; $('#K').className = 'load'; timer = setTimeout(() => {
+            clearTimeout(timer); gradeJob++; hot = next; next = ''; for (const r of rows) r.ps = r.ph = true; busy(true); limit = 25; loading = true; $('nav button:nth-child(2)').classList.toggle('cue', !rows.length && !!(sS.size || sA.size)); $('#N').innerHTML = SPIN; $('#K').innerHTML = SPIN; $('#K').className = 'load'; timer = setTimeout(() => {
                 sel = -1;
                 view = all.filter(c => { if (!inPlace(c)) return false; c.m = 0; rows.forEach((r, i) => { if (fits(c, r)) c.m |= 1 << i }); return !rows.length || c.m });
-                results(); loading = false; const k = count(); void $('#K').offsetWidth; $('#K').className = !rows.length ? '' : k ? 'hot pulse' : 'pulse'; $('#NR').classList.toggle('need', rows.length > 1 && !groups.length); shown = rows.length > 1 ? groups.flatMap(g => g.c) : view; tip = null; drawRows(); fit(shown); gradeHints()
+                results(); loading = false; const k = count(); void $('#K').offsetWidth; $('#K').className = !rows.length ? '' : k ? 'hot pulse' : 'pulse'; $('#NR').classList.toggle('need', rows.length > 1 && !groups.length); shown = rows.length > 1 ? groups.flatMap(g => g.c) : view; tip = null; drawRows(); if (keep) { keep = false; target = shown; draw() } else fit(shown); gradeHints()
             }, typeof wait === 'number' ? wait : 30)
         }
         const dist = m => m < .19 ? Math.round(m * 528) * 10 + ' ft' : m.toFixed(2) + ' mi';
@@ -1926,7 +2098,24 @@
         let tip = null;
         const mainland = c => !(c.st in FAR);
         const px = x => x * .79, py = y => -Math.log(Math.tan(Math.PI / 4 + y * Math.PI / 360)) * 180 / Math.PI * .79;
-        let goal, glid, placed = false;
+        let goal, glid, placed = false, moved = false, keep = false, places;
+        // every place with a climb inside the map frame, whatever the other filters say
+        function inView() {
+            if (!places) { places = new Map; for (const c of all) (places.get(c.ak) || places.set(c.ak, []).get(c.ak)).push(c) }
+            const inside = c => { const x = c.X * z + ox, y = c.Y * z + oy; return x >= 0 && x <= W && y >= 0 && y <= H };
+            return new Set([...places].filter(([, l]) => l.some(inside)).map(([k]) => k))
+        }
+        // offered only after the map is moved by hand, and only if it would change the selected places
+        function offer() {
+            const b = $('#lim'); b.hidden = true; if (!moved || !all.length) return;
+            const seen = inView(), now = new Set(sA); for (const s of sS) for (const a of tree.get(s)) now.add(s + '|' + a);
+            b.hidden = !seen.size || (now.size ? seen.size === now.size && [...seen].every(k => now.has(k)) : seen.size === places.size)
+        }
+        $('#lim').onclick = () => {
+            const seen = inView(); sS.clear(); sA.clear();
+            for (const [s, as] of tree) { const hit = as.filter(a => seen.has(s + '|' + a)); if (hit.length === as.length) sS.add(s); else for (const a of hit) sA.add(s + '|' + a) }
+            moved = false; keep = true; offer(); open.clear(); $('#q').value = ''; drawTree(); run(); placeCue()
+        };
         function stop() { cancelAnimationFrame(glid); goal = null }
         function glide(z1, x1, y1, ms) {
             stop(); if (!ms || calm) { z = z1; ox = x1; oy = y1; draw(); return }
@@ -1938,11 +2127,12 @@
             }; glid = requestAnimationFrame(step)
         }
         function focusSel(snap) {
+            moved = false;
             let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of groups[sel].c) { a = Math.min(a, p.X); c = Math.max(c, p.X); b = Math.min(b, p.Y); d = Math.max(d, p.Y) }
             const n = Math.min(goal ? goal.z : z, (W - 80) / Math.max(c - a, 1e-9), (H - 80) / Math.max(d - b, 1e-9)); glide(n, W / 2 - (a + c) / 2 * n, H / 2 - (b + d) / 2 * n, snap ? 0 : 450)
         }
         function fit(l, snap) {
-            target = l; if (!W || !H) return; const picked = [...sS, ...sA].some(k => /^(Alaska|Hawaii)/.test(k)), main = l.filter(mainland); let q = !picked && main.length ? main : l.length ? l : view.filter(mainland);
+            moved = false; target = l; if (!W || !H) return; const picked = [...sS, ...sA].some(k => /^(Alaska|Hawaii)/.test(k)), main = l.filter(mainland); let q = !picked && main.length ? main : l.length ? l : view.filter(mainland);
             if (!q.length || !rows.length && !sS.size && !sA.size) q = [[-124.8, 24.5], [-66.9, 49.4]].map(([x, y]) => ({ X: px(x), Y: py(y) })); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of q) { a = Math.min(a, p.X); c = Math.max(c, p.X); b = Math.min(b, p.Y); d = Math.max(d, p.Y) }
             const n = Math.min((W - 40) / Math.max(c - a, .2), (H - 40) / Math.max(d - b, .2)); glide(n, W / 2 - (a + c) / 2 * n, H / 2 - (b + d) / 2 * n, snap || !placed ? 0 : 450); placed = true
         }
@@ -1955,7 +2145,7 @@
         function spots(l) { const level = Math.ceil(Math.log2(z)); let c = spotCache.get(l); if (!c) spotCache.set(l, c = {}); if (!c[level]) { const s = 2 ** level / 4, m = new Map; for (const p of l) { const k = Math.floor(p.X * s) + ',' + Math.floor(p.Y * s); if (!m.has(k)) m.set(k, p) } c[level] = [...m.values()] } return c[level] }
         function draw() {
             cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
-                const s = getComputedStyle(document.documentElement), col = n => s.getPropertyValue(n), r = devicePixelRatio; cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, W, H);
+                const s = getComputedStyle(document.documentElement), col = n => s.getPropertyValue(n), r = devicePixelRatio; cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, W, H); offer();
                 const at = (x, y) => [px(x) * z + ox, py(y) * z + oy], path = (ls, c, w) => { cx.strokeStyle = col(c); cx.lineWidth = w; cx.beginPath(); for (const l of ls) trace(l); cx.stroke() };
                 const land = MAIN.concat(...Object.values(FAR)); cx.fillStyle = col('--land'); cx.beginPath(); for (const l of land) if (trace(l)) cx.closePath(); cx.fill();
                 if (M) {
@@ -1995,7 +2185,7 @@
             })
         }
         new ResizeObserver(() => { W = cv.clientWidth; H = cv.clientHeight; if (!W) return; cv.width = W * devicePixelRatio; cv.height = H * devicePixelRatio; sel >= 0 ? focusSel(true) : fit(target, true) }).observe(cv);
-        function zoom(f, x, y) { f = Math.min(f, 4e6 / z); z *= f; ox = x - (x - ox) * f; oy = y - (y - oy) * f; draw() }
+        function zoom(f, x, y) { moved = true; f = Math.min(f, 4e6 / z); z *= f; ox = x - (x - ox) * f; oy = y - (y - oy) * f; draw() }
         cv.onwheel = e => { e.preventDefault(); stop(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? 16 : 1) * .002), e.offsetX, e.offsetY) };
         function tapMap(x, y, reach) {
             if (sel >= 0) { sel = -1; document.querySelectorAll('tbody.on').forEach(b => b.classList.remove('on')) }
@@ -2011,7 +2201,7 @@
         cv.onpointercancel = e => { P.delete(e.pointerId); tapAt = null };
         cv.onpointermove = e => {
             const o = P.get(e.pointerId); if (!o) return; const n = [e.offsetX, e.offsetY], q = [...P].find(([k]) => k !== e.pointerId)?.[1];
-            if (q) { zoom(Math.hypot(n[0] - q[0], n[1] - q[1]) / (Math.hypot(o[0] - q[0], o[1] - q[1]) || 1), (n[0] + q[0]) / 2, (n[1] + q[1]) / 2); ox += (n[0] - o[0]) / 2; oy += (n[1] - o[1]) / 2 } else { ox += n[0] - o[0]; oy += n[1] - o[1] } P.set(e.pointerId, n); draw()
+            if (q) { zoom(Math.hypot(n[0] - q[0], n[1] - q[1]) / (Math.hypot(o[0] - q[0], o[1] - q[1]) || 1), (n[0] + q[0]) / 2, (n[1] + q[1]) / 2); ox += (n[0] - o[0]) / 2; oy += (n[1] - o[1]) / 2 } else { if (!tapAt || Math.hypot(n[0] - tapAt[0], n[1] - tapAt[1]) >= 8) moved = true; ox += n[0] - o[0]; oy += n[1] - o[1] } P.set(e.pointerId, n); draw()
         };
         $('#fit').onclick = () => { fit(shown) };
         document.querySelectorAll('nav button').forEach((b, i, a) => b.onclick = () => { document.body.dataset.t = i; a.forEach(x => x.classList.toggle('on', x === b)); if (i === 1) flash() });
