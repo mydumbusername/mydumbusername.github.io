@@ -390,10 +390,6 @@
             padding: 2px
         }
 
-        .row .val:hover,
-        .row input.val {
-            border-color: var(--line)
-        }
 
         canvas {
             position: absolute;
@@ -1375,17 +1371,29 @@
             --half: 8px
         }
 
-        /* only the handle takes presses directly, so swiping over a slider scrolls the list */
+        /* sideways drags move the slider, up and down swipes still scroll the list */
         .row input[type=range] {
-            pointer-events: none
+            touch-action: pan-y;
+            cursor: pointer
         }
 
-        .row input[type=range]::-webkit-slider-thumb {
-            pointer-events: auto
+        .row input[type=range]:disabled {
+            cursor: default
         }
 
-        .row input[type=range]::-moz-range-thumb {
-            pointer-events: auto
+        /* phones and tablets: only the handle responds, so a stray tap on the bar does nothing */
+        @media (pointer: coarse) {
+            .row input[type=range] {
+                pointer-events: none
+            }
+
+            .row input[type=range]::-webkit-slider-thumb {
+                pointer-events: auto
+            }
+
+            .row input[type=range]::-moz-range-thumb {
+                pointer-events: auto
+            }
         }
 
         /* any touchscreen, including laptops, gets a roomier handle to grab */
@@ -1401,7 +1409,7 @@
                 margin-top: -12px;
                 border: 0;
                 box-shadow: none;
-                background: radial-gradient(circle at calc(8px + 16px * var(--f, 1)) 50%, var(--thumb) 0 6px, var(--card) 6.5px 8px, #0003 8.5px, transparent 10px)
+                background: radial-gradient(circle at calc(8px + 16px * var(--f, 1)) 50%, var(--thumb) 0 6px, var(--card) 6.5px 7px, #0003 7.5px, transparent 8px)
             }
 
             .row input[type=range]::-moz-range-thumb {
@@ -1409,7 +1417,7 @@
                 height: 32px;
                 border: 0;
                 box-shadow: none;
-                background: radial-gradient(circle at calc(8px + 16px * var(--f, 1)) 50%, var(--thumb) 0 6px, var(--card) 6.5px 8px, #0003 8.5px, transparent 10px)
+                background: radial-gradient(circle at calc(8px + 16px * var(--f, 1)) 50%, var(--thumb) 0 6px, var(--card) 6.5px 7px, #0003 7.5px, transparent 8px)
             }
         }
 
@@ -1437,7 +1445,7 @@
             }
         }
 
-        /* bolts column: flush right, gear last */
+        /* gear column */
         #T th:nth-child(5),
         #T td.bt {
             text-align: right
@@ -1448,11 +1456,25 @@
             stroke-linejoin: round
         }
 
-        .bt svg.nut {
-            width: 15px;
-            height: 18px;
-            vertical-align: -5px;
-            stroke-width: 2.1
+        .bt svg.gi {
+            width: 16px;
+            height: 16px;
+            margin-left: 1px;
+            vertical-align: -4px;
+            fill: none;
+            stroke: var(--mut);
+            color: var(--mut);
+            stroke-width: 1.5;
+            overflow: visible
+        }
+
+        .bt svg.gi {
+            opacity: .75;
+            stroke-width: 1.3
+        }
+
+        .bt svg.gi .fill {
+            fill: currentColor
         }
 
         .brk {
@@ -1486,7 +1508,7 @@
         }
 
         /* tighter cells only where the table would otherwise scroll sideways */
-        @container (max-width:370px) {
+        @container (max-width:372px) {
 
             #T th,
             #T td {
@@ -1524,8 +1546,15 @@
             }
         }
 
+        html,
+        body,
+        #T,
+        .scroll {
+            overscroll-behavior: none
+        }
+
         .bt .pl {
-            margin: 0 0 0 3px;
+            margin: 0 0 0 1px;
             color: var(--mut);
             opacity: .55
         }
@@ -1637,7 +1666,7 @@
         for (let n = 10; n < 16; n++) { gbtn('5.' + n, n - 8, 1, 1);[...'abcd'].forEach((l, i) => gbtn('5.' + n + l, n - 8, i + 2)) }
         function fitP() { const p = $('#P'), a = $('#add').clientWidth - 16; if (a <= 0) return; p.style.fontSize = '17px'; const g = document.createRange(); g.selectNodeContents(p); const w = g.getBoundingClientRect().width; if (w > a) p.style.fontSize = (17 * a / w * .98) + 'px' }
         new ResizeObserver(() => fitP()).observe($('#add')); document.fonts.addEventListener('loadingdone', fitP);
-        function drawRows() { $('#J').textContent = rows.length; $('#J').hidden = !rows.length; $('#P').textContent = rows.length ? 'Add another constraint for a neighboring climb' : 'Add a constraint for the first climb'; fitP(); for (const b of G.children) { const g = b.firstChild.textContent, n = rows.filter(r => r.g === g).length; b.querySelector('i')?.remove(); if (n) b.insertAdjacentHTML('beforeend', '<i>' + n + '</i>') } const html = rows.map((r, i) => { const v = r.h ? Math.min(120, Math.max(10, r.h)) : 125; return `<div class="row" style="--k:${tint(r.k)}" data-i="${i}"><b>${r.g}</b><button class="del" aria-label="Remove ${r.g}">×</button><span>Min stars</span><span class="stars">${[1, 2, 3, 4].map(n => `<button data-v="${n}" aria-label="${n} stars" style="--f:${Math.max(0, Math.min(1, r.s - n + 1)) * 100}%" hidden>${STAR}</button>`).join('')}</span><button class="val" data-k="s">${r.s ? cut(r) + '+' : 'Any'}</button><span>Max height</span><input type="range" min="10" max="125" step="1" value="${v}" aria-label="Max height"><button class="val" data-k="h">${r.h ? r.h + ' ft' : 'Any'}</button></div>` }).join(''); if (html !== drawn) $('#L').innerHTML = drawn = html; paintCards() }
+        function drawRows() { $('#J').textContent = rows.length; $('#J').hidden = !rows.length; $('#P').textContent = rows.length ? 'Add another constraint for a neighboring climb' : 'Add a constraint for the first climb'; fitP(); for (const b of G.children) { const g = b.firstChild.textContent, n = rows.filter(r => r.g === g).length; b.querySelector('i')?.remove(); if (n) b.insertAdjacentHTML('beforeend', '<i>' + n + '</i>') } const html = rows.map((r, i) => { const v = r.h ? Math.min(120, Math.max(10, r.h)) : 125; return `<div class="row" style="--k:${tint(r.k)}" data-i="${i}"><b>${r.g}</b><button class="del" aria-label="Remove ${r.g}">×</button><span>Min stars</span><span class="stars">${[1, 2, 3, 4].map(n => `<button data-v="${n}" aria-label="${n} stars" style="--f:${Math.max(0, Math.min(1, r.s - n + 1)) * 100}%" hidden>${STAR}</button>`).join('')}</span><span class="val">${r.s ? cut(r) + '+' : 'Any'}</span><span>Max height</span><input type="range" min="10" max="125" step="1" value="${v}" aria-label="Max height"><span class="val">${r.h ? r.h + ' ft' : 'Any'}</span></div>` }).join(''); if (html !== drawn) $('#L').innerHTML = drawn = html; paintCards() }
         const range = el => el.type === 'range' ? rows[el.parentNode.dataset.i] : null;
         // the slider can only be used when some matching climb has a height on its scale
         const usable = r => !!(r.hr && r.hr.hi && r.hr.lo <= 120), low = r => usable(r) && r.h > 0 && r.h < r.hr.lo;
@@ -1665,25 +1694,11 @@
             r.h = h; drawRows(); run();
             if (focus) $(`#L .row[data-i="${i}"] input[type=range]`)?.focus({ preventScroll: true });
         }
-        $('#L').oninput = e => { const r = range(e.target); if (!r || !usable(r)) return; const v = snap(r, +e.target.value); slide(e.target, r, v) };
+        $('#L').oninput = e => { const r = range(e.target); if (!r || !usable(r)) return; dragging = e.target; const v = snap(r, +e.target.value); slide(e.target, r, v) };
         $('#L').onchange = e => { if (range(e.target)) { dragging = null; commit(e.target) } };
-        $('#L').onpointerdown = e => {
-            if (range(e.target)) { dragging = e.target; return }
-            if (e.pointerType !== 'mouse' || e.button || e.target.closest('button')) return;
-            const input = [...e.target.closest('.row')?.querySelectorAll('input[type=range]:enabled') || []].find(x => { const b = x.getBoundingClientRect(); return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom });
-            if (!input) return;
-            e.preventDefault(); dragging = input;
-            const move = ev => {
-                const b = input.getBoundingClientRect(), half = parseFloat(getComputedStyle(input).getPropertyValue('--half'));
-                input.value = Math.round(10 + 115 * Math.min(1, Math.max(0, (ev.clientX - b.left - half) / (b.width - half * 2))));
-                input.dispatchEvent(new Event('input', { bubbles: true }))
-            };
-            const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); dragging = null; commit(input) };
-            addEventListener('pointermove', move); addEventListener('pointerup', up); move(e)
-        };
         // touching a too-low handle without moving it still lifts it to the new minimum
         $('#L').onpointerup = e => { const r = range(e.target); dragging = null; if (r && low(r)) { slide(e.target, r, snap(r, +e.target.value)); commit(e.target) } };
-        $('#L').onpointercancel = () => { dragging = null; drawRows() };
+        $('#L').onpointercancel = e => { const r = range(e.target); dragging = null; if (r) slide(e.target, r, r.h || 125) };
         $('#L').onkeydown = e => {
             const r = range(e.target), step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -20, PageUp: 20, Home: -999, End: 999, Enter: 0, ' ': 0 }[e.key];
             if (!r || !usable(r) || step === undefined) return;
@@ -1695,11 +1710,6 @@
         $('#L').onclick = e => {
             const b = e.target.closest('button'); if (!b) return; const row = b.closest('.row'), i = +row.dataset.i, r = rows[i];
             if (b.className === 'del') { removeRow(row, r); return } if (b.dataset.v) { const v = +b.dataset.v, max = starsLeft(r); r.s = r.sr && v > max ? max : r.s === v && !r.exact ? 0 : v; r.exact = false }
-            else {
-                const k = b.dataset.k, f = document.createElement('input'); f.type = 'number'; f.min = 0; f.step = 'any'; f.className = 'val'; f.value = (k === 's' ? cut(r) : r[k]) || ''; const was = f.value; f.setAttribute('aria-label', k === 's' ? 'Min stars' : 'Max height in feet'); b.replaceWith(f); drawn = ''; f.focus(); let done = false;
-                const end = save => { if (done) return; done = true; if (save && f.value !== was) { if (k === 's') r.exact = true; const v = Math.max(0, +f.value || 0); r[k] = k === 's' ? Math.min(v, 4) : v } drawRows(); if (save) run() };
-                f.onchange = ev => ev.stopPropagation(); f.onblur = () => end(true); f.onkeydown = ev => { if (ev.key === 'Enter') end(true); if (ev.key === 'Escape') end(false) }; return
-            }
             drawRows(); run()
         };
         const tree = new Map, open = new Set;
@@ -1895,7 +1905,7 @@
             }, typeof wait === 'number' ? wait : 30)
         }
         const dist = m => m < .19 ? Math.round(m * 528) * 10 + ' ft' : m.toFixed(2) + ' mi';
-        const Q = '<span class="q" role="img" aria-label="Unknown">?</span>', NUT = '<svg class="nut" viewBox="3 2 34 41" aria-label="trad gear" role="img"><g transform="rotate(10 20 25)"><g transform="translate(20 31) rotate(-32)"><path d="M0-2V-21" stroke-width="1.5"/><path d="M-3.3-21h6.6l-1.3 4.6h-4Z"/></g><g transform="translate(20 31) rotate(0)"><path d="M0-2V-26" stroke-width="1.5"/><path d="M-3.3-26h6.6l-1.3 4.6h-4Z"/></g><g transform="translate(20 31) rotate(32)"><path d="M0-2V-19" stroke-width="1.5"/><path d="M-3.3-19h6.6l-1.3 4.6h-4Z"/></g><circle cx="20" cy="31" r="2" stroke-width="1.5"/><g transform="translate(13.2 30.2) scale(.85)"><path d="M12 5.5V5a4 4 0 0 0-8 0v7a2.8 2.8 0 0 0 5.6 0v-.8" stroke-width="2.45"/><path d="M12 5.5 9.6 11.2" stroke-width="1.75"/></g></g></svg>', BINER = '<svg viewBox="0 0 16 16" aria-label="bolts" role="img"><path d="M12 5.5V5a4 4 0 0 0-8 0v7a2.8 2.8 0 0 0 5.6 0v-.8"/><path d="M12 5.5 9.6 11.2" stroke-width="1"/></svg>';
+        const Q = '<span class="q" role="img" aria-label="Unknown">?</span>', NUT = '<svg class="gi" viewBox="0 0 24 24" aria-label="trad gear" role="img">' + document.querySelector('#style [data-m="t"] svg').innerHTML + '</svg>', BINER = '<svg class="gi" viewBox="0 0 24 24" aria-label="bolts" role="img">' + document.querySelector('#style [data-m="s"] svg').innerHTML + '</svg>';
         // only very long unbroken words may split mid-word
         const brk = n => esc(n).replace(/\S{9,}/g, w => `<span class="${w.length > 15 ? 'brk' : 'mid'}">${w}</span>`);
         // trad and mixed: the tag is bound to the end of the last word, so it never sits on a line by itself
