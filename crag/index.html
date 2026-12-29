@@ -417,8 +417,14 @@
             bottom: 8px
         }
 
-        #lim[hidden] {
-            display: none
+        #lim:disabled {
+            opacity: .65;
+            color: var(--mut);
+            cursor: default
+        }
+
+        #lim.applied svg {
+            fill: currentColor
         }
 
         :is(#fit, #lim) svg {
@@ -1766,7 +1772,7 @@
         </section>
         <section id="M"><canvas></canvas><button id="fit"><svg viewBox="0 0 16 16" aria-hidden="true">
                     <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
-                </svg>Fit</button><button id="lim" hidden><svg viewBox="0 0 16 16" aria-hidden="true">
+                </svg>Fit</button><button id="lim" disabled><svg viewBox="0 0 16 16" aria-hidden="true">
                     <path d="M2 2h12L9.600 7.500V14.500l-3.200-1.800V7.500z" />
                 </svg>Limit to view</button></section>
         <section id="R">
@@ -2105,11 +2111,13 @@
             const inside = c => { const x = c.X * z + ox, y = c.Y * z + oy; return x >= 0 && x <= W && y >= 0 && y <= H };
             return new Set([...places].filter(([, l]) => l.some(inside)).map(([k]) => k))
         }
-        // offered only after the map is moved by hand, and only if it would change the selected places
+        // filled when the selection matches the view; usable once a hand-moved view would change the selection
         function offer() {
-            const b = $('#lim'); b.hidden = true; if (!moved || !all.length) return;
-            const seen = inView(), now = new Set(sA); for (const s of sS) for (const a of tree.get(s)) now.add(s + '|' + a);
-            b.hidden = !seen.size || (now.size ? seen.size === now.size && [...seen].every(k => now.has(k)) : seen.size === places.size)
+            const b = $('#lim'), now = new Set(sA); for (const s of sS) for (const a of tree.get(s)) now.add(s + '|' + a);
+            const seen = all.length && (moved || now.size) ? inView() : new Set;
+            const applied = now.size > 0 && seen.size === now.size && [...seen].every(k => now.has(k));
+            b.classList.toggle('applied', applied);
+            b.disabled = applied || !moved || !seen.size || !now.size && seen.size === places.size
         }
         $('#lim').onclick = () => {
             const seen = inView(); sS.clear(); sA.clear();
