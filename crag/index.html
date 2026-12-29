@@ -1803,7 +1803,7 @@
             setTimeout(() => {
                 if (loading || at !== rows) return; const top = $('#T').scrollTop; limit += 25; results(); $('#T').scrollTop = top; count();
                 document.querySelectorAll('tbody').forEach(b => b.classList.toggle('on', +b.dataset.i === sel));
-                if (rows.length > 1) { shown = groups.flatMap(g => g.c); farOn = new Set(shown.filter(c => !mainland(c)).map(c => c.st)) }
+                if (rows.length > 1) { shown = groups.flatMap(g => g.c) }
                 const badge = $('#K'); badge.className = ''; void badge.offsetWidth; badge.className = rows.length ? 'hot pulse' : ''; draw()
             }, 30)
         }
@@ -1901,7 +1901,7 @@
             clearTimeout(timer); gradeJob++; limit = 25; loading = true; $('nav button:nth-child(2)').classList.toggle('cue', !rows.length && !!(sS.size || sA.size)); $('#N').innerHTML = SPIN; $('#K').innerHTML = SPIN; $('#K').className = 'load'; timer = setTimeout(() => {
                 sel = -1;
                 view = all.filter(c => { if (!inPlace(c)) return false; c.m = 0; rows.forEach((r, i) => { if (fits(c, r)) c.m |= 1 << i }); return !rows.length || c.m });
-                results(); loading = false; const k = count(); void $('#K').offsetWidth; $('#K').className = !rows.length ? '' : k ? 'hot pulse' : 'pulse'; $('#NR').classList.toggle('need', rows.length > 1 && !groups.length); shown = rows.length > 1 ? groups.flatMap(g => g.c) : rows.length ? view : view.filter(mainland); farOn = new Set(shown.filter(c => !mainland(c)).map(c => c.st)); tip = null; drawRows(); fit(shown); gradeHints()
+                results(); loading = false; const k = count(); void $('#K').offsetWidth; $('#K').className = !rows.length ? '' : k ? 'hot pulse' : 'pulse'; $('#NR').classList.toggle('need', rows.length > 1 && !groups.length); shown = rows.length > 1 ? groups.flatMap(g => g.c) : view; tip = null; drawRows(); fit(shown); gradeHints()
             }, typeof wait === 'number' ? wait : 30)
         }
         const dist = m => m < .19 ? Math.round(m * 528) * 10 + ' ft' : m.toFixed(2) + ' mi';
@@ -1923,8 +1923,8 @@
         const cv = $('canvas'), cx = cv.getContext('2d'); let z = 1, ox = 0, oy = 0, W = 0, H = 0, raf, target = [];
         const MAIN = STATES.filter(([[x, y]]) => x > -126 && x < -66 && y > 24 && y < 50),
             FAR = { Alaska: STATES.filter(([[x, y]]) => x < -129 && x > -180 && y > 50), Hawaii: STATES.filter(([[x, y]]) => x < -154 && y > 15 && y < 23) };
-        let farOn = new Set, tip = null;
-        const mainland = c => !(c.st in FAR), onMap = ([x, y]) => { const st = y > 50 && (x < -129 || x > 170) ? 'Alaska' : y < 30 && x < -154 ? 'Hawaii' : ''; return !st || farOn.has(st) };
+        let tip = null;
+        const mainland = c => !(c.st in FAR);
         const px = x => x * .79, py = y => -Math.log(Math.tan(Math.PI / 4 + y * Math.PI / 360)) * 180 / Math.PI * .79;
         let goal, glid, placed = false;
         function stop() { cancelAnimationFrame(glid); goal = null }
@@ -1957,15 +1957,15 @@
             cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
                 const s = getComputedStyle(document.documentElement), col = n => s.getPropertyValue(n), r = devicePixelRatio; cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, W, H);
                 const at = (x, y) => [px(x) * z + ox, py(y) * z + oy], path = (ls, c, w) => { cx.strokeStyle = col(c); cx.lineWidth = w; cx.beginPath(); for (const l of ls) trace(l); cx.stroke() };
-                const land = MAIN.concat(...[...farOn].map(n => FAR[n])); cx.fillStyle = col('--land'); cx.beginPath(); for (const l of land) if (trace(l)) cx.closePath(); cx.fill();
+                const land = MAIN.concat(...Object.values(FAR)); cx.fillStyle = col('--land'); cx.beginPath(); for (const l of land) if (trace(l)) cx.closePath(); cx.fill();
                 if (M) {
-                    cx.save(); cx.beginPath(); for (const l of land) if (trace(l)) cx.closePath(); cx.clip(); cx.fillStyle = col('--water'); for (const l of M.lakes.filter(l => onMap(l[0]))) { cx.beginPath(); if (trace(l)) cx.fill() } cx.restore();
-                    if (z > 40) path(M.counties.filter(l => onMap(l[0])), '--county', .7); if (z > 15) path(M.roads.filter(l => onMap(l[0])), '--road', z > 200 ? 2.5 : 1.2)
+                    cx.save(); cx.beginPath(); for (const l of land) if (trace(l)) cx.closePath(); cx.clip(); cx.fillStyle = col('--water'); for (const l of M.lakes) { cx.beginPath(); if (trace(l)) cx.fill() } cx.restore();
+                    if (z > 40) path(M.counties, '--county', .7); if (z > 15) path(M.roads, '--road', z > 200 ? 2.5 : 1.2)
                 }
                 path(land, '--mut', 1);
                 const tri = (x, y, r) => { cx.moveTo(x, y - r); cx.lineTo(x + r * .9, y + r * .6); cx.lineTo(x - r * .9, y + r * .6); cx.closePath() }; cx.fillStyle = col('--acc'); cx.globalAlpha = sel >= 0 ? .4 : 1; cx.beginPath(); let k = 0; for (const p of spots(shown)) { const x = p.X * z + ox, y = p.Y * z + oy; if (x > 0 && y > 0 && x < W && y < H) { tri(x, y, 4.5); if (++k % 500 === 0) { cx.fill(); cx.beginPath() } } } cx.fill(); cx.globalAlpha = 1;
                 const boxes = [], text = (t, x, y, c, f) => { if (x < 0 || y < 0 || x > W || y > H) return; cx.font = f; const w = cx.measureText(t).width; if (boxes.some(b => x < b[0] + b[2] && x + w > b[0] && Math.abs(y - b[1]) < 13)) return; boxes.push([x, y, w]); cx.lineWidth = 3; cx.strokeStyle = col('--card'); cx.strokeText(t, x, y); cx.fillStyle = col(c); cx.fillText(t, x, y) };
-                if (M) { let n = 0; const max = z < 60 ? 12 : z < 300 ? 40 : 200; for (const [t, a, b] of M.towns) { const [x, y] = at(a, b); if (x < 0 || y < 0 || x > W || y > H || !onMap([a, b])) continue; cx.fillStyle = col('--mut'); cx.fillRect(x - 1.5, y - 1.5, 3, 3); text(t, x + 5, y + 4, '--mut', '12px ' + col('--font')); if (++n >= max) break } }
+                if (M) { let n = 0; const max = z < 60 ? 12 : z < 300 ? 40 : 200; for (const [t, a, b] of M.towns) { const [x, y] = at(a, b); if (x < 0 || y < 0 || x > W || y > H) continue; cx.fillStyle = col('--mut'); cx.fillRect(x - 1.5, y - 1.5, 3, 3); text(t, x + 5, y + 4, '--mut', '12px ' + col('--font')); if (++n >= max) break } }
                 if (sel >= 0) {
                     const cl = [], F = '600 13px ' + col('--font');
                     for (const c of groups[sel].c) { const x = c.X * z + ox, y = c.Y * z + oy, k = cl.find(k => Math.hypot(k.x - x, k.y - y) < 28); if (k) k.m.push({ c, x, y }); else cl.push({ x, y, m: [{ c, x, y }] }) }
