@@ -418,8 +418,7 @@
         }
 
         #lim:disabled {
-            opacity: .65;
-            color: var(--mut);
+            opacity: .4;
             cursor: default
         }
 
@@ -1709,6 +1708,156 @@
         .row input[type=range].wait::-moz-range-thumb {
             filter: contrast(calc((1 - var(--lift) * var(--fade)) / (1 + var(--lift) * var(--fade)))) brightness(calc(1 + var(--lift) * var(--fade)))
         }
+
+        /* either/or constraints: card title button, ring badge and grade editor */
+        .row .edit {
+            grid-column: 1/3;
+            justify-self: start;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            max-width: 100%;
+            padding: 2px 4px 2px 0;
+            border: 0;
+            background: none
+        }
+
+        .row .edit b {
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis
+        }
+
+        .row .edit svg {
+            flex: none;
+            width: 14px;
+            height: 14px;
+            fill: none;
+            stroke: var(--mut);
+            stroke-width: 1.15;
+            stroke-linejoin: round;
+            opacity: .65
+        }
+
+        #G i.or {
+            min-width: 11px;
+            width: 11px;
+            height: 11px;
+            top: -2px
+        }
+
+        #ed {
+            width: min(420px, calc(100% - 24px));
+            margin: auto;
+            padding: 16px 12px 12px;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: var(--card);
+            color: inherit;
+            box-shadow: 0 12px 40px #0004
+        }
+
+        #ed::backdrop {
+            background: #0006;
+            animation: dim-in .2s ease-out;
+            transition: opacity .2s ease-in
+        }
+
+        #ed.closing::backdrop {
+            opacity: 0
+        }
+
+        @keyframes dim-in {
+            from {
+                opacity: 0
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #ed::backdrop {
+                animation: none;
+                transition: none
+            }
+        }
+
+        #ed h2 {
+            margin: 0 4px 14px;
+            font-size: 20px;
+            color: var(--k)
+        }
+
+        #eg {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            grid-template-rows: repeat(5, 40px);
+            gap: 5px
+        }
+
+        #eg button {
+            padding: 0;
+            font-size: 12.5px;
+            border-radius: 8px
+        }
+
+        #eg .h {
+            font-weight: 600;
+            background: var(--bg)
+        }
+
+        #eg button[aria-pressed=true] {
+            background: var(--acc);
+            border-color: var(--acc);
+            color: #fff;
+            font-weight: 600
+        }
+
+        #ed .bar2 {
+            display: flex;
+            gap: 8px;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid var(--line)
+        }
+
+        #ed .bar2 button {
+            flex: 1;
+            height: 44px;
+            border: 0;
+            background: none;
+            color: var(--mut)
+        }
+
+        #ed #eok {
+            flex: 2;
+            border-radius: 22px;
+            background: var(--acc);
+            color: #fff;
+            font-weight: 600
+        }
+
+        #ed #eok:disabled {
+            opacity: .4;
+            cursor: default
+        }
+
+        @media (max-width: 600px) {
+            #ed {
+                width: 100%;
+                max-width: 100%;
+                box-sizing: border-box;
+                margin: auto 0 0;
+                border-radius: 16px 16px 0 0;
+                padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px))
+            }
+        }
+
+        .row .edit small,
+        #ed h2 small {
+            font-size: .75em;
+            font-weight: 400;
+            color: var(--mut)
+        }
     </style>
 </head>
 
@@ -1764,6 +1913,12 @@
             </div>
             <div class="scroll">
                 <div id="L"></div>
+                <dialog id="ed" aria-labelledby="et">
+                    <h2 id="et" aria-live="polite"></h2>
+                    <div id="eg"></div>
+                    <div class="bar2"><button type="button" id="eno">Cancel</button><button type="button"
+                            id="eok">Done</button></div>
+                </dialog>
                 <div id="add">
                     <h2 id="P">Add a constraint for the first climb</h2>
                     <div id="G"></div>
@@ -1821,7 +1976,7 @@
         for (let n = 10; n < 16; n++) { gbtn('5.' + n, n - 8, 1, 1);[...'abcd'].forEach((l, i) => gbtn('5.' + n + l, n - 8, i + 2)) }
         function fitP() { const p = $('#P'), a = $('#add').clientWidth - 16; if (a <= 0) return; p.style.fontSize = '17px'; const g = document.createRange(); g.selectNodeContents(p); const w = g.getBoundingClientRect().width; if (w > a) p.style.fontSize = (17 * a / w * .98) + 'px' }
         new ResizeObserver(() => fitP()).observe($('#add')); document.fonts.addEventListener('loadingdone', fitP);
-        function drawRows() { $('#J').textContent = rows.length; $('#J').hidden = !rows.length; $('#P').textContent = rows.length ? 'Add another constraint for a neighboring climb' : 'Add a constraint for the first climb'; fitP(); for (const b of G.children) { const g = b.firstChild.textContent, n = rows.filter(r => r.g === g).length; b.querySelector('i')?.remove(); if (n) b.insertAdjacentHTML('beforeend', '<i>' + n + '</i>') } const html = rows.map((r, i) => { const v = r.h ? Math.min(120, Math.max(10, r.h)) : 125; return `<div class="row" style="--k:${tint(r.k)}" data-i="${i}"><b>${r.g}</b><button class="del" aria-label="Remove ${r.g}">×</button><span>Min stars</span><span class="stars">${[1, 2, 3, 4].map(n => `<button data-v="${n}" aria-label="${n} stars" style="--f:${Math.max(0, Math.min(1, r.s - n + 1)) * 100}%" hidden>${STAR}</button>`).join('')}</span><span class="val">${r.s ? cut(r) + '+' : 'Any'}</span><span>Max height</span><input type="range" min="10" max="125" step="1" value="${v}" aria-label="Max height"><span class="val">${r.h ? r.h + ' ft' : 'Any'}</span></div>` }).join(''); if (html !== drawn) $('#L').innerHTML = drawn = html; paintCards() }
+        function drawRows() { $('#J').textContent = rows.length; $('#J').hidden = !rows.length; $('#P').textContent = rows.length ? 'Add another constraint for a neighboring climb' : 'Add a constraint for the first climb'; fitP(); for (const b of G.children) { const g = b.firstChild.textContent, n = rows.filter(r => r.g === g).length; b.querySelector('i')?.remove(); if (n) b.insertAdjacentHTML('beforeend', '<i>' + n + '</i>'); else if (rows.some(r => parts(r.g).includes(g))) b.insertAdjacentHTML('beforeend', '<i class="or"></i>') } const html = rows.map((r, i) => { const v = r.h ? Math.min(120, Math.max(10, r.h)) : 125; return `<div class="row" style="--k:${tint(r.k)}" data-i="${i}"><button class="edit" aria-label="Edit grades: ${label(r.g)}"><b>${parts(r.g).join(OR)}</b><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.8-3L11 2.800l2.200 2.200L6 12.200z"/></svg></button><button class="del" aria-label="Remove ${label(r.g)}">×</button><span>Min stars</span><span class="stars">${[1, 2, 3, 4].map(n => `<button data-v="${n}" aria-label="${n} stars" style="--f:${Math.max(0, Math.min(1, r.s - n + 1)) * 100}%" hidden>${STAR}</button>`).join('')}</span><span class="val">${r.s ? cut(r) + '+' : 'Any'}</span><span>Max height</span><input type="range" min="10" max="125" step="1" value="${v}" aria-label="Max height"><span class="val">${r.h ? r.h + ' ft' : 'Any'}</span></div>` }).join(''); if (html !== drawn) $('#L').innerHTML = drawn = html; paintCards() }
         const range = el => el.type === 'range' ? rows[el.parentNode.dataset.i] : null;
         // the slider can only be used when some matching climb has a height on its scale
         const usable = r => !!(r.hr && r.hr.hi && r.hr.lo <= 120), low = r => usable(r) && r.h > 0 && r.h < r.hr.lo;
@@ -1862,9 +2017,49 @@
             const next = !step ? now : step < 0 ? Math.ceil(now / 5) * 5 + step : Math.floor(now / 5) * 5 + step;
             slide(e.target, r, snap(r, Math.min(125, Math.max(10, next)))); commit(e.target, true)
         };
+        // grade editor: toggles the single grades; a whole a-d column is saved as its top grade
+        const ED = $('#ed'), EG = $('#eg'), COLS = [10, 11, 12, 13, 14, 15].map(n => '5.' + n), col = g => [...'abcd'].map(l => g + l);
+        const singles = ['≤5.5', '5.6', '5.7', '5.8', '5.9', ...COLS.flatMap(col)];
+        let picked = new Set, editing = null;
+        const compact = () => singles.flatMap(g => { const top = g.slice(0, -1); if (!COLS.includes(top) || !col(top).every(x => picked.has(x))) return picked.has(g) ? [g] : []; return g.endsWith('a') ? [top] : [] });
+        function showPicked() {
+            for (const b of EG.children) { const g = b.textContent; b.setAttribute('aria-pressed', COLS.includes(g) ? col(g).every(x => picked.has(x)) : picked.has(g)) }
+            const list = compact(); $('#et').innerHTML = list.join(OR) || 'Pick a grade'; $('#eok').disabled = !list.length;
+        }
+        for (const src of G.children) {
+            const b = document.createElement('button'), g = src.firstChild.textContent; b.type = 'button'; b.textContent = g; b.style.gridArea = src.style.gridArea; b.className = src.classList.contains('h') ? 'h' : '';
+            b.onclick = () => { const all4 = COLS.includes(g) ? col(g) : [g], on = all4.every(x => picked.has(x)); for (const x of all4) on ? picked.delete(x) : picked.add(x); showPicked() };
+            EG.append(b)
+        }
+        function edit(row, r) {
+            editing = r; picked = new Set(parts(r.g).flatMap(g => COLS.includes(g) ? col(g) : [g])); ED.style.setProperty('--k', tint(r.k)); showPicked();
+            const from = row.getBoundingClientRect(); ED.showModal();
+            const to = ED.getBoundingClientRect();
+            away = { opacity: 0, transform: `translate(${from.x + from.width / 2 - to.x - to.width / 2}px, ${from.y + from.height / 2 - to.y - to.height / 2}px) scale(.85)` };
+            move(ED, [away, { opacity: 1, transform: 'none' }], 200)
+        }
+        let away, closing = false;
+        function shut(then) {
+            if (closing) return; closing = true; ED.classList.add('closing');
+            const fade = ED.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(35%) scale(.9)' }], { duration: calm ? 0 : 200, easing: 'cubic-bezier(.4,0,.7,.2)', fill: 'forwards' });
+            fade.onfinish = () => { ED.close(); fade.cancel(); ED.classList.remove('closing'); closing = false; then?.() }
+        }
+        $('#eno').onclick = () => shut();
+        ED.oncancel = e => { e.preventDefault(); shut() };
+        // a tap that starts and ends on the dimmed page around the editor also cancels
+        const outside = e => { const q = ED.getBoundingClientRect(); return e.target === ED && (e.clientX < q.left || e.clientX > q.right || e.clientY < q.top || e.clientY > q.bottom) };
+        let downOutside = false;
+        ED.onpointerdown = e => downOutside = outside(e);
+        ED.onclick = e => { if (downOutside && outside(e)) shut() };
+        $('#eok').onclick = () => {
+            const g = compact().join('|'), r = editing; shut(() => {
+                if (!rows.includes(r) || g === r.g) return;
+                r.g = g; busy(320); drawRows(); run()
+            })
+        };
         $('#L').onclick = e => {
             const b = e.target.closest('button'); if (!b) return; const row = b.closest('.row'), i = +row.dataset.i, r = rows[i];
-            if (b.className === 'del') { removeRow(row, r); return } if (b.dataset.v) { const v = +b.dataset.v, max = starsLeft(r); r.s = r.sr && v > max ? max : r.s === v && !r.exact ? 0 : v; r.exact = false; next = i + ':stars' }
+            if (b.className === 'edit') { edit(row, r); return } if (b.className === 'del') { removeRow(row, r); return } if (b.dataset.v) { const v = +b.dataset.v, max = starsLeft(r); r.s = r.sr && v > max ? max : r.s === v && !r.exact ? 0 : v; r.exact = false; next = i + ':stars' }
             drawRows(); run()
         };
         const tree = new Map, open = new Set;
@@ -1900,7 +2095,10 @@
             drawRows(); run()
         };
         const cut = r => r.s && (r.exact ? r.s : r.s - .5);
-        const fits = (c, r) => (r.g === '≤5.5' ? c.g.length < 4 && +c.g.slice(2) <= 5 : r.g.length > 4 || +r.g.slice(2) < 10 ? c.g === r.g : c.g.slice(0, -1) === r.g) && (!r.h || c.h > 0 && c.h <= r.h) && (!r.s || c.s >= cut(r));
+        // a constraint holds one grid grade, or several joined by | where any one of them will do
+        const memo = new Map, parts = g => memo.get(g) || memo.set(g, g.split('|')).get(g), label = g => parts(g).join(' or '), OR = ' <small>or</small> ';
+        const isGrade = (c, g) => g === '≤5.5' ? c.g.length < 4 && +c.g.slice(2) <= 5 : g.length > 4 || +g.slice(2) < 10 ? c.g === g : c.g.slice(0, -1) === g;
+        const fits = (c, r) => parts(r.g).some(g => isGrade(c, g)) && (!r.h || c.h > 0 && c.h <= r.h) && (!r.s || c.s >= cut(r));
         function match(list) {
             if (list.length < rows.length) return; const own = Array(rows.length); let n = 0;
             for (const c of list) { const seen = new Set, go = x => { for (let i = 0; i < rows.length; i++)if (x.m >> i & 1 && !seen.has(i)) { seen.add(i); if (!own[i] || go(own[i])) { own[i] = x; return true } } return false }; if (go(c) && ++n === rows.length) return own }
