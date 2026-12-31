@@ -417,7 +417,7 @@
             bottom: 8px
         }
 
-        #lim:disabled {
+        :is(#fit, #lim):disabled {
             opacity: .4;
             cursor: default
         }
@@ -2002,7 +2002,7 @@
         for (let i = 5; i < 10; i++)gbtn(i === 5 ? '≤5.5' : '5.' + i, 1, i - 4, 1);
         for (let n = 10; n < 16; n++) { gbtn('5.' + n, n - 8, 1, 1);[...'abcd'].forEach((l, i) => gbtn('5.' + n + l, n - 8, i + 2)) }
         function fitP() { const p = $('#P'), a = $('#add').clientWidth - 16; if (a <= 0) return; p.style.fontSize = '17px'; const g = document.createRange(); g.selectNodeContents(p); const w = g.getBoundingClientRect().width; if (w > a) p.style.fontSize = (17 * a / w * .98) + 'px' }
-        new ResizeObserver(() => fitP()).observe($('#add')); document.fonts.addEventListener('loadingdone', fitP);
+        new ResizeObserver(() => requestAnimationFrame(fitP)).observe($('#add')); document.fonts.addEventListener('loadingdone', fitP);
         function drawRows() { $('#J').textContent = rows.length; $('#J').hidden = !rows.length; $('#P').textContent = rows.length ? 'Add another constraint for a neighboring climb' : 'Add a constraint for the first climb'; fitP(); for (const b of G.children) { const g = b.firstChild.textContent, n = rows.filter(r => r.g === g).length; b.querySelector('i')?.remove(); if (n) b.insertAdjacentHTML('beforeend', '<i>' + n + '</i>'); else if (rows.some(r => parts(r.g).includes(g))) b.insertAdjacentHTML('beforeend', '<i class="or"></i>') } const html = rows.map((r, i) => { const v = r.h ? Math.min(120, Math.max(10, r.h)) : 125; return `<div class="row" style="--k:${tint(r.k)}" data-i="${i}"><button class="edit" aria-label="Edit grades: ${label(r.g)}"><b>${parts(r.g).join(OR)}</b><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.8-3L11 2.800l2.200 2.200L6 12.200z"/></svg></button><button class="del" aria-label="Remove ${label(r.g)}">×</button><span>Min stars</span><span class="stars">${[1, 2, 3, 4].map(n => `<button data-v="${n}" aria-label="${n} stars" style="--f:${Math.max(0, Math.min(1, r.s - n + 1)) * 100}%" hidden>${STAR}</button>`).join('')}</span><span class="val">${r.s ? cut(r) + '+' : 'Any'}</span><span>Max height</span><input type="range" min="10" max="125" step="1" value="${v}" aria-label="Max height"><span class="val">${r.h ? r.h + ' ft' : 'Any'}</span></div>` }).join(''); if (html !== drawn) $('#L').innerHTML = drawn = html; paintCards() }
         const range = el => el.type === 'range' ? rows[el.parentNode.dataset.i] : null;
         // the slider can only be used when some matching climb has a height on its scale
@@ -2349,8 +2349,18 @@
             const inside = c => { const x = c.X * z + ox, y = c.Y * z + oy; return x >= 0 && x <= W && y >= 0 && y <= H };
             return new Set([...places].filter(([, l]) => l.some(inside)).map(([k]) => k))
         }
+        // Fit is faded while the map already sits (or is heading) where a fit would put it
+        let home, homeKey;
+        function fitted() {
+            if (!shown || !W || !H) return true;
+            const key = [W, H, rows.length, sS.size, sA.size] + '';
+            if (!home || home.list !== shown || homeKey !== key) { home = { list: shown, at: framing(shown) }; homeKey = key }
+            const [n, x, y] = home.at, v = goal || { z, ox, oy };
+            return Math.abs(v.z / n - 1) < .005 && Math.abs(v.ox - x) < 1 && Math.abs(v.oy - y) < 1
+        }
         // filled when the selection matches the view; usable whenever applying the view would change the selection
         function offer() {
+            $('#fit').disabled = fitted();
             const b = $('#lim'), now = new Set(sA); for (const s of sS) for (const a of tree.get(s)) now.add(s + '|' + a);
             const seen = all.length ? inView() : new Set;
             const applied = now.size > 0 && seen.size === now.size && [...seen].every(k => now.has(k));
@@ -2376,10 +2386,14 @@
             let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of groups[sel].c) { a = Math.min(a, p.X); c = Math.max(c, p.X); b = Math.min(b, p.Y); d = Math.max(d, p.Y) }
             const n = Math.min(goal ? goal.z : z, (W - 80) / Math.max(c - a, 1e-9), (H - 80) / Math.max(d - b, 1e-9)); glide(n, W / 2 - (a + c) / 2 * n, H / 2 - (b + d) / 2 * n, snap ? 0 : 450)
         }
-        function fit(l, snap) {
-            target = l; if (!W || !H) return; const picked = [...sS, ...sA].some(k => /^(Alaska|Hawaii)/.test(k)), main = l.filter(mainland); let q = !picked && main.length ? main : l.length ? l : view.filter(mainland);
+        function framing(l) {
+            const picked = [...sS, ...sA].some(k => /^(Alaska|Hawaii)/.test(k)), main = l.filter(mainland); let q = !picked && main.length ? main : l.length ? l : view.filter(mainland);
             if (!q.length || !rows.length && !sS.size && !sA.size) q = [[-124.8, 24.5], [-66.9, 49.4]].map(([x, y]) => ({ X: px(x), Y: py(y) })); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of q) { a = Math.min(a, p.X); c = Math.max(c, p.X); b = Math.min(b, p.Y); d = Math.max(d, p.Y) }
-            const n = Math.min((W - 40) / Math.max(c - a, .2), (H - 40) / Math.max(d - b, .2)); glide(n, W / 2 - (a + c) / 2 * n, H / 2 - (b + d) / 2 * n, snap || !placed ? 0 : 450); placed = true
+            const n = Math.min((W - 40) / Math.max(c - a, .2), (H - 40) / Math.max(d - b, .2)); return [n, W / 2 - (a + c) / 2 * n, H / 2 - (b + d) / 2 * n]
+        }
+        function fit(l, snap) {
+            target = l; if (!W || !H) return;
+            glide(...framing(l), snap || !placed ? 0 : 450); placed = true
         }
         const seenLines = new WeakMap;
         function trace(l) {
