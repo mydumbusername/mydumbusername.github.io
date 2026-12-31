@@ -1858,6 +1858,33 @@
             font-weight: 400;
             color: var(--mut)
         }
+
+        #eg button.none {
+            opacity: .35;
+            box-shadow: none
+        }
+
+        /* mouse hover in the grade editor, only for a real mouse, as in the main grid */
+        #ed.mouse #eg button:hover {
+            color: var(--acc);
+            transform: translateY(-1px)
+        }
+
+        #ed.mouse #eg button[aria-pressed=true]:hover {
+            color: #fff
+        }
+
+        #eg button:active {
+            transform: translateY(1px)
+        }
+
+        #ed.mouse #eno:hover {
+            color: inherit
+        }
+
+        #ed.mouse #eok:not(:disabled):hover {
+            filter: brightness(1.08)
+        }
     </style>
 </head>
 
@@ -2020,10 +2047,13 @@
         // grade editor: toggles the single grades; a whole a-d column is saved as its top grade
         const ED = $('#ed'), EG = $('#eg'), COLS = [10, 11, 12, 13, 14, 15].map(n => '5.' + n), col = g => [...'abcd'].map(l => g + l);
         const singles = ['≤5.5', '5.6', '5.7', '5.8', '5.9', ...COLS.flatMap(col)];
-        let picked = new Set, editing = null;
+        let picked = new Set, editing = null, absent = new Set, look = 0;
         const compact = () => singles.flatMap(g => { const top = g.slice(0, -1); if (!COLS.includes(top) || !col(top).every(x => picked.has(x))) return picked.has(g) ? [g] : []; return g.endsWith('a') ? [top] : [] });
         function showPicked() {
-            for (const b of EG.children) { const g = b.textContent; b.setAttribute('aria-pressed', COLS.includes(g) ? col(g).every(x => picked.has(x)) : picked.has(g)) }
+            for (const b of EG.children) {
+                const g = b.textContent; const on = COLS.includes(g) ? col(g).every(x => picked.has(x)) : picked.has(g); b.setAttribute('aria-pressed', on);
+                b.classList.toggle('none', absent.has(g) && !on)
+            }
             const list = compact(); $('#et').innerHTML = list.join(OR) || 'Pick a grade'; $('#eok').disabled = !list.length;
         }
         for (const src of G.children) {
@@ -2031,9 +2061,16 @@
             b.onclick = () => { const all4 = COLS.includes(g) ? col(g) : [g], on = all4.every(x => picked.has(x)); for (const x of all4) on ? picked.delete(x) : picked.add(x); showPicked() };
             EG.append(b)
         }
+        // greys grades with no match alongside the other constraints, once the main calculation is idle
+        function findAbsent(r, id) {
+            if (id !== look || !ED.open) return; if (locked) { setTimeout(findAbsent, 100, r, id); return }
+            const left = new Set([...G.children].map(b => b.firstChild.textContent));
+            sweep(gradeJob, rows.filter(x => x !== r), c => gradeKeys(c.g), left, () => { absent = left; showPicked() }, undefined, () => id === look && ED.open)
+        }
         function edit(row, r) {
-            editing = r; picked = new Set(parts(r.g).flatMap(g => COLS.includes(g) ? col(g) : [g])); ED.style.setProperty('--k', tint(r.k)); showPicked();
+            editing = r; absent = new Set; picked = new Set(parts(r.g).flatMap(g => COLS.includes(g) ? col(g) : [g])); ED.style.setProperty('--k', tint(r.k)); showPicked();
             const from = row.getBoundingClientRect(); ED.showModal();
+            findAbsent(r, ++look);
             const to = ED.getBoundingClientRect();
             away = { opacity: 0, transform: `translate(${from.x + from.width / 2 - to.x - to.width / 2}px, ${from.y + from.height / 2 - to.y - to.height / 2}px) scale(.85)` };
             move(ED, [away, { opacity: 1, transform: 'none' }], 200)
@@ -2045,11 +2082,12 @@
             fade.onfinish = () => { ED.close(); fade.cancel(); ED.classList.remove('closing'); closing = false; then?.() }
         }
         $('#eno').onclick = () => shut();
+        ED.onpointerover = e => ED.classList.toggle('mouse', e.pointerType === 'mouse');
         ED.oncancel = e => { e.preventDefault(); shut() };
         // a tap that starts and ends on the dimmed page around the editor also cancels
         const outside = e => { const q = ED.getBoundingClientRect(); return e.target === ED && (e.clientX < q.left || e.clientX > q.right || e.clientY < q.top || e.clientY > q.bottom) };
         let downOutside = false;
-        ED.onpointerdown = e => downOutside = outside(e);
+        ED.onpointerdown = e => { ED.onpointerover(e); downOutside = outside(e) };
         ED.onclick = e => { if (downOutside && outside(e)) shut() };
         $('#eok').onclick = () => {
             const g = compact().join('|'), r = editing; shut(() => {
@@ -2233,7 +2271,7 @@
             })
         }
         // which keys can one extra climb supply, alongside a climb for every entry in base
-        function sweep(job, base, keys, left, done, trim = () => { }) {
+        function sweep(job, base, keys, left, done, trim = () => { }, live = () => true) {
             const n = base.length, lim = +$('#D').value / 2, size = Math.max(lim / 50, .005);
             const wanted = list => list.some(c => keys(c).some(k => left.has(k))), take = list => { for (const c of list) for (const k of keys(c)) left.delete(k); trim() };
             const here = all.filter(inPlace);
@@ -2267,13 +2305,15 @@
             };
             const queue = [...points.values()]; let at = 0;
             const step = () => {
-                if (job !== gradeJob) return; const t = performance.now();
+                if (job !== gradeJob || !live()) return; const t = performance.now();
                 while (at < queue.length && left.size && performance.now() - t < 12) check(queue[at++]);
                 if (at < queue.length && left.size) setTimeout(step); else done()
             };
             step()
         }
         function run(wait) {
+            // selecting every place is the same as selecting none
+            if ((sS.size || sA.size) && [...tree].every(([s, as]) => sS.has(s) || as.every(a => sA.has(s + '|' + a)))) { sS.clear(); sA.clear(); drawTree() }
             clearTimeout(timer); gradeJob++; hot = next; next = ''; for (const r of rows) r.ps = r.ph = true; lockUI(true); limit = 25; loading = true; $('nav button:nth-child(2)').classList.toggle('cue', !rows.length && !!(sS.size || sA.size)); $('#N').innerHTML = SPIN; $('#K').innerHTML = SPIN; $('#K').className = 'load'; timer = setTimeout(() => {
                 sel = -1;
                 view = all.filter(c => { if (!inPlace(c)) return false; c.m = 0; rows.forEach((r, i) => { if (fits(c, r)) c.m |= 1 << i }); return !rows.length || c.m });
@@ -2302,25 +2342,25 @@
         let tip = null;
         const mainland = c => !(c.st in FAR);
         const px = x => x * .79, py = y => -Math.log(Math.tan(Math.PI / 4 + y * Math.PI / 360)) * 180 / Math.PI * .79;
-        let goal, glid, placed = false, moved = false, keep = false, places;
+        let goal, glid, placed = false, keep = false, places;
         // every place with a climb inside the map frame, whatever the other filters say
         function inView() {
             if (!places) { places = new Map; for (const c of all) (places.get(c.ak) || places.set(c.ak, []).get(c.ak)).push(c) }
             const inside = c => { const x = c.X * z + ox, y = c.Y * z + oy; return x >= 0 && x <= W && y >= 0 && y <= H };
             return new Set([...places].filter(([, l]) => l.some(inside)).map(([k]) => k))
         }
-        // filled when the selection matches the view; usable once a hand-moved view would change the selection
+        // filled when the selection matches the view; usable whenever applying the view would change the selection
         function offer() {
             const b = $('#lim'), now = new Set(sA); for (const s of sS) for (const a of tree.get(s)) now.add(s + '|' + a);
-            const seen = all.length && (moved || now.size) ? inView() : new Set;
+            const seen = all.length ? inView() : new Set;
             const applied = now.size > 0 && seen.size === now.size && [...seen].every(k => now.has(k));
             b.classList.toggle('applied', applied);
-            b.disabled = applied || !moved || !seen.size || !now.size && seen.size === places.size
+            b.disabled = applied || !seen.size || !now.size && seen.size === places.size
         }
         $('#lim').onclick = () => {
             const seen = inView(); sS.clear(); sA.clear();
             for (const [s, as] of tree) { const hit = as.filter(a => seen.has(s + '|' + a)); if (hit.length === as.length) sS.add(s); else for (const a of hit) sA.add(s + '|' + a) }
-            moved = false; keep = true; offer(); open.clear(); $('#q').value = ''; drawTree(); run(); placeCue()
+            keep = true; offer(); open.clear(); $('#q').value = ''; drawTree(); run(); placeCue()
         };
         function stop() { cancelAnimationFrame(glid); goal = null }
         function glide(z1, x1, y1, ms) {
@@ -2333,12 +2373,11 @@
             }; glid = requestAnimationFrame(step)
         }
         function focusSel(snap) {
-            moved = false;
             let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of groups[sel].c) { a = Math.min(a, p.X); c = Math.max(c, p.X); b = Math.min(b, p.Y); d = Math.max(d, p.Y) }
             const n = Math.min(goal ? goal.z : z, (W - 80) / Math.max(c - a, 1e-9), (H - 80) / Math.max(d - b, 1e-9)); glide(n, W / 2 - (a + c) / 2 * n, H / 2 - (b + d) / 2 * n, snap ? 0 : 450)
         }
         function fit(l, snap) {
-            moved = false; target = l; if (!W || !H) return; const picked = [...sS, ...sA].some(k => /^(Alaska|Hawaii)/.test(k)), main = l.filter(mainland); let q = !picked && main.length ? main : l.length ? l : view.filter(mainland);
+            target = l; if (!W || !H) return; const picked = [...sS, ...sA].some(k => /^(Alaska|Hawaii)/.test(k)), main = l.filter(mainland); let q = !picked && main.length ? main : l.length ? l : view.filter(mainland);
             if (!q.length || !rows.length && !sS.size && !sA.size) q = [[-124.8, 24.5], [-66.9, 49.4]].map(([x, y]) => ({ X: px(x), Y: py(y) })); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of q) { a = Math.min(a, p.X); c = Math.max(c, p.X); b = Math.min(b, p.Y); d = Math.max(d, p.Y) }
             const n = Math.min((W - 40) / Math.max(c - a, .2), (H - 40) / Math.max(d - b, .2)); glide(n, W / 2 - (a + c) / 2 * n, H / 2 - (b + d) / 2 * n, snap || !placed ? 0 : 450); placed = true
         }
@@ -2391,7 +2430,7 @@
             })
         }
         new ResizeObserver(() => { W = cv.clientWidth; H = cv.clientHeight; if (!W) return; cv.width = W * devicePixelRatio; cv.height = H * devicePixelRatio; sel >= 0 ? focusSel(true) : fit(target, true) }).observe(cv);
-        function zoom(f, x, y) { moved = true; f = Math.min(f, 4e6 / z); z *= f; ox = x - (x - ox) * f; oy = y - (y - oy) * f; draw() }
+        function zoom(f, x, y) { f = Math.min(f, 4e6 / z); z *= f; ox = x - (x - ox) * f; oy = y - (y - oy) * f; draw() }
         cv.onwheel = e => { e.preventDefault(); stop(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? 16 : 1) * .002), e.offsetX, e.offsetY) };
         function tapMap(x, y, reach) {
             if (sel >= 0) { sel = -1; document.querySelectorAll('tbody.on').forEach(b => b.classList.remove('on')) }
@@ -2407,7 +2446,7 @@
         cv.onpointercancel = e => { P.delete(e.pointerId); tapAt = null };
         cv.onpointermove = e => {
             const o = P.get(e.pointerId); if (!o) return; const n = [e.offsetX, e.offsetY], q = [...P].find(([k]) => k !== e.pointerId)?.[1];
-            if (q) { zoom(Math.hypot(n[0] - q[0], n[1] - q[1]) / (Math.hypot(o[0] - q[0], o[1] - q[1]) || 1), (n[0] + q[0]) / 2, (n[1] + q[1]) / 2); ox += (n[0] - o[0]) / 2; oy += (n[1] - o[1]) / 2 } else { if (!tapAt || Math.hypot(n[0] - tapAt[0], n[1] - tapAt[1]) >= 8) moved = true; ox += n[0] - o[0]; oy += n[1] - o[1] } P.set(e.pointerId, n); draw()
+            if (q) { zoom(Math.hypot(n[0] - q[0], n[1] - q[1]) / (Math.hypot(o[0] - q[0], o[1] - q[1]) || 1), (n[0] + q[0]) / 2, (n[1] + q[1]) / 2); ox += (n[0] - o[0]) / 2; oy += (n[1] - o[1]) / 2 } else { ox += n[0] - o[0]; oy += n[1] - o[1] } P.set(e.pointerId, n); draw()
         };
         $('#fit').onclick = () => { fit(shown) };
         document.querySelectorAll('nav button').forEach((b, i, a) => b.onclick = () => { document.body.dataset.t = i; a.forEach(x => x.classList.toggle('on', x === b)); if (i === 1) flash() });
